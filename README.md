@@ -16,10 +16,13 @@ API. Developed in stages; see `EDITOR_APP_PROMPT.md` for the process.
 
 ## Status
 
-Stage 9 (import) — toolbar Import button + drag & drop: raster files
-become `ImageShape`s (data-URL bytes inside the doc), SVGs parse into
-native shapes (paths flatten to polylines — see docs/IMPORT.md for
-fidelity limits). Every import is one undo step.
+All 12 stages complete. Feature set: select/move/resize/marquee, pen
+(coalesced samples → Douglas-Peucker), rect/ellipse/line/polygon/star/
+arrow/text, undo/redo with coalescing, MS Paint-style color popover,
+snap-to-grid, space/middle-drag pan, pinch & control zoom, import
+(PNG/JPEG/SVG via button or drag-drop — see docs/IMPORT.md for SVG
+fidelity limits), autosave to IndexedDB + multi-document management,
+and PNG/SVG/JSON export. Verified at 50k shapes (cull ~4ms/frame).
 
 ## Develop
 

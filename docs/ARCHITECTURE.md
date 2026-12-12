@@ -61,17 +61,19 @@ Rules of the flow:
 ```
 src/
   engine/            # framework-free TypeScript — no React imports allowed
-    model/           # Doc, Shape union, ids, factories, (de)serialization
+    model/           # Doc, Shape union, ids, factories, PathCache/ImageCache
     commands/        # Command interface, concrete commands, history stacks
-    geometry/        # Vec/mat helpers, bbox, Douglas-Peucker, hit-test math
-    render/          # ViewTransform, scene renderer, overlay renderer, rAF loop
+    geometry/        # Vec/mat helpers, bbox, Douglas-Peucker, transform
+    render/          # ViewTransform, scene/overlay renderers, rAF loop,
+                     # CullIndex (flat Float64 spatial index), grid tile
     hit/             # hitTest: bbox filter → Path2D isPointInPath/Stroke
-    persist/         # IndexedDB autosave, schema versioning, migrations
+    import/          # raster + SVG file → shapes (path flattening)
+    export/          # PNG (offscreen drawScene) / SVG / JSON
+    persist/         # IndexedDB (docs + meta + kv), (de)serialization
     store.ts         # doc + selection + ephemeral state; subscribe/notify
   tools/             # Tool interface + one file per tool (select, pen, rect…)
   ui/                # React: App, Toolbar, TopBar, dialogs, EditorCanvas
     EditorCanvas.tsx # the ONLY component that bridges React ↔ engine
-  assets/            # imported-image blob store handles
 docs/
 ```
 
@@ -100,11 +102,14 @@ text-edit input (Stage 6), where a real `<textarea>` is the right tool.
 
 `EditorCanvas` is the sole bridge:
 
-- **Mounts** the two `<canvas>` elements and the `Engine` instance.
-- **Forwards** pointer/wheel events into `engine.handlePointer*` (after DPR
-  and bounding-rect normalization — the last place `clientX` is seen).
-- **Subscribes** to the store for the few things React needs (active tool,
+- **Mounts** the two `<canvas>` elements and the `Engine` instance — the
+  engine attaches its own DOM listeners (pointer/wheel/drag-drop/keys);
+  `clientX` normalization happens inside engine handlers only.
+- **Subscribes** to the store for the few things React needs (zoom %,
   `canUndo/canRedo`, doc name) — kept thin so React re-renders stay rare.
+- Tool-key presses (`v`/`b`/`r`/…) travel the other direction: engine →
+  `onToolRequest` → React state → `engine.setTool`, so the toolbar's
+  pressed state has one owner.
 - **Owns** `ResizeObserver` + `devicePixelRatio` sizing; engine only hears
   "canvas is now `w×h` CSS px".
 
@@ -126,20 +131,26 @@ pushes it, and clears redo. All Stage 4+ mutations (add, move, resize,
 delete, z-order, text edit, image place) become commands. Selection changes
 are deliberately **not** commands (see LLD §7 trade-off note).
 
-## 7. Persistence seam
+## 7. Persistence seam (as built — Stage 11)
 
-- Debounced autosave (~500ms after last mutation) → IndexedDB.
-- Records are **keyed by `docId`** from day one so multi-document (PRD S5)
-  is additive, not a refactor: `docs` store = metadata list, `docData`
-  store = serialized scene per doc.
-- `schemaVersion` on every record + ordered `migrate()` steps.
-- Flush on `beforeunload` and `visibilitychange(hidden)`.
+- Debounced autosave (800ms after last `doc`/`selection` event) → IndexedDB.
+- Three stores in db `easydraw`: `docs` = full serialized doc per record
+  (`shapes[]` + `order[]` + `selection[]`), `meta` = lightweight
+  `{id, name, updatedAt, shapeCount}` for the doc list, `kv` = `lastDocId`.
+- `ImageShape.src` is a data URL — bytes live inside the shape record, so
+  no separate asset store exists and JSON export is self-contained.
+- `schemaVersion` on every record; `deserializeDoc` refuses unknown
+  versions loudly (migration table lands when v2 exists).
+- Flush on `beforeunload` and `visibilitychange(hidden)`, and — learned
+  by testing — **flush or cancel the pending debounced save before any
+  doc lifecycle op** (switch/delete), or the timer writes stale data.
 
 ## 8. Rendering strategy
 
 - **Scene canvas:** repaints only when `sceneDirty` (doc or view changed).
-  Iterates `doc.order` back→front, applies view transform once, viewport
-  culls by world-space visible rect.
+  Culling is a `CullIndex` — a flat `Shape[]` + `Float64Array` of bounds
+  mirroring `order×shapes`, rebuilt lazily on doc events (50k shapes:
+  ~4ms/frame; measured in LEARNINGS §10).
 - **Overlay canvas:** repaints on `overlayDirty` — set freely during gestures
   (every pointermove is fine). Draws selection chrome, marquee rect, previews.
 - **`Path2D` caching:** each shape builds its `Path2D` lazily and reuses it

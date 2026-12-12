@@ -48,7 +48,16 @@ export default function App() {
       void engine.listDocs().then(setDocs);
     };
     void engine.init().then(refresh);
-    return engine.onDocChange(refresh);
+    const unsubDoc = engine.onDocChange(refresh);
+    // The G key toggles the grid engine-side — mirror it back into the
+    // toolbar's pressed state.
+    const unsubView = engine.onViewChange(() =>
+      setGridEnabled(engine.gridEnabled),
+    );
+    return () => {
+      unsubDoc();
+      unsubView();
+    };
   }, [engine]);
 
   return (
@@ -101,6 +110,7 @@ export default function App() {
           fillColor={fillColor}
           gridEnabled={gridEnabled}
           onEngineReady={setEngine}
+          onToolRequest={setActiveTool}
         />
       </div>
     </div>

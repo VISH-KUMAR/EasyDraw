@@ -11,6 +11,9 @@ interface Props {
    *  shell can reach engine methods (undo/redo, …). Pass a stable callback
    *  (e.g. a setState setter) — it's captured by the mount effect. */
   onEngineReady?: (engine: Engine | null) => void;
+  /** Single-key tool shortcuts arrive inside the engine; the request is
+   *  forwarded here so React state stays the source of truth. */
+  onToolRequest?: (tool: ToolId) => void;
 }
 
 /**
@@ -28,11 +31,14 @@ export default function EditorCanvas({
   fillColor,
   gridEnabled,
   onEngineReady,
+  onToolRequest,
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<Engine | null>(null);
+  const onToolRequestRef = useRef(onToolRequest);
+  onToolRequestRef.current = onToolRequest;
   // Zoom readout in the corner controls — mirrors engine view state.
   const [zoomPct, setZoomPct] = useState(100);
 
@@ -44,6 +50,7 @@ export default function EditorCanvas({
 
     const engine = new Engine(scene, overlay);
     engineRef.current = engine;
+    engine.onToolRequest = (id) => onToolRequestRef.current?.(id);
     onEngineReady?.(engine);
 
     const ro = new ResizeObserver(() => {

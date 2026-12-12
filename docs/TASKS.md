@@ -106,6 +106,7 @@ Ticked = implemented & verified. Legend: `[x]` done · `[~]` in progress · `[ ]
 
 ## Stage 12 — Wrap-up
 
-- [ ] Update all docs to match reality
-- [ ] Final `LEARNINGS.md` pass
+- [x] Update all docs to match reality — LLD §9/§10 + ImageShape, ARCHITECTURE §5/§7/§8 + module map, README status
+- [x] Final `LEARNINGS.md` pass — Stage 12 entry + closing retrospective
+- [x] Bonus fix found in audit: toolbar hotkeys V/B/R/O/L/T + G grid toggle actually wired (were advertised but dead)
 - [ ] Demo script for interviewers

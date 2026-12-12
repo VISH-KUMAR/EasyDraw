@@ -80,7 +80,7 @@ type Shape =
   | EllipseShape // { type:'ellipse', cx, cy, rx, ry }
   | LineShape    // { type:'line',    x1, y1, x2, y2, head?: 'arrow' }
   | PathShape    // { type:'path',    points: Pt[], closed: boolean }
-  | ImageShape   // { type:'image',   x, y, w, h, assetId }
+  | ImageShape   // { type:'image',   x, y, w, h, src }   — src = data: URL
   | TextShape;   // { type:'text',    x, y, text, fontFamily, fontSize }
 //   every variant also carries { id, style } via a shared ShapeBase
 
@@ -164,9 +164,11 @@ flowchart TD
     end
 ```
 
-- `drawScene(ctx, doc, view)`: computes visible world rect
-  `worldRect(screenRect, M⁻¹)`, skips shapes whose cached bbox doesn't
-  intersect (culling stub in Stage 3, real test in Stage 10).
+- `drawScene(ctx, doc, view, …, cull)`: computes visible world rect
+  `worldRect(screenRect, M⁻¹)`, then the `CullIndex` (flat Shape[] +
+  Float64Array bounds, invalidated on `doc` events) answers the
+  intersect test over typed-array memory — 25ms → 4.3ms at 50k shapes
+  (LEARNINGS §10).
 - **Overlay is independent**: it can repaint at pointermove frequency without
   touching the scene bitmap. Scene repaint is the expensive path and is only
   dirtied by doc/view changes.
@@ -409,48 +411,56 @@ sequenceDiagram
 
 ## 9. Persistence
 
-**IndexedDB** (native promise-wrapped or a tiny helper — decided at Stage 11;
-no heavy wrapper lib):
+**IndexedDB** (raw promise-wrapped API in `engine/persist/db.ts` — no
+wrapper lib; the surface is ~100 lines):
 
 ```
-db: "easydraw" (schemaVersion on each record)
-├─ store "docs"     keyPath "id"
-│    { id, name, createdAt, updatedAt, schemaVersion, thumbnail?: Blob }
-├─ store "docData"  keyPath "docId"
-│    { docId, schemaVersion, order: Id[],
-│      shapes: SerializedShape[], selection: Id[] }
-├─ store "assets"   keyPath "assetId"     (imported image bitmaps as Blob)
-│    { assetId, docId, blob, w, h }
-└─ store "appState" key "lastDoc"
-     { lastDocId, view? }
+db: "easydraw" v1
+├─ store "docs"  keyPath "id"
+│    { id, name, schemaVersion, shapes: Shape[], order: Id[],
+│      selection: Id[], updatedAt }
+├─ store "meta"  keyPath "id"
+│    { id, name, updatedAt, shapeCount }   ← doc list never loads image
+│                                             data URLs through getAll
+└─ store "kv"    out-of-line keys          ← currently just "lastDocId"
 ```
 
-- **Autosave:** store emits `onMutate`; a debouncer (~500ms, trailing edge)
-  serializes `docData` + updates `docs.updatedAt`. Flush on
-  `beforeunload` + `visibilitychange→hidden`.
-- **Multi-doc ready:** every record keyed by `docId`; switching docs =
-  save-current → load-target → rebuild store. Doc-list UI deferred (PRD S5).
-- **Versioning:** `SCHEMA_VERSION` constant; `migrate(record)` applies an
-  ordered list of `migrations[v→v+1]` transforms. Unknown future version →
-  refuse to open with a clear message (never silently downgrade).
-- **SerializedShape:** `Shape` minus caches; `PathShape.points` as flat
-  `[x,y,…]` array; image shapes store `assetId` only — blobs live in
-  `assets`.
+- **Shapes serialize as-is** — `Shape` is already plain data: no Maps, no
+  DOM objects (side caches own Path2D/Image). `ImageShape.src` carries a
+  data URL, which killed the planned `assets` blob store entirely —
+  images serialize with the doc, no extra lifecycle.
+- **Autosave:** the engine subscribes to `doc`+`selection` events → 800ms
+  trailing debounce → `put` doc + meta. Flush on `beforeunload` +
+  `visibilitychange→hidden`.
+- **Multi-doc:** `store.loadDoc` swaps document contents **in place**
+  (object identity survives — tools captured the reference), history
+  stacks reset. Switching = flush pending save → `loadDoc`.
+- **Ordering rule learned the hard way:** every doc lifecycle op must
+  either flush or cancel the pending debounced save BEFORE touching IDB —
+  a save firing between `deleteDoc` and the switch resurrected deleted
+  meta; a save firing after the swap wrote the wrong doc. (LEARNINGS §11)
+- **Versioning:** `SCHEMA_VERSION` constant on every record;
+  `deserializeDoc` refuses unknown versions loudly. Migration table lands
+  here when v2 exists.
+- **Doc list UI** lives in the TopBar "Documents" menu (list / new /
+  open / delete / JSON import); rename is the title field.
 
 ---
 
-## 10. Interaction & shortcut map (initial)
+## 10. Interaction & shortcut map (final)
 
 | Input | Action |
 |-------|--------|
-| `V` | select · `B` pen · `R` rect · `O` ellipse · `L` line · `T` text |
-| `Cmd/Ctrl+Z` / `+Shift+Z`, `Ctrl+Y` | undo / redo |
+| `V` `B` `R` `O` `L` `T` | select · pen · rect · ellipse · line · text |
+| `Cmd/Ctrl+Z` · `+Shift+Z` · `Ctrl+Y` | undo / redo |
 | `Delete` / `Backspace` | delete selection |
-| `Space`+drag or middle-drag | pan |
-| Wheel | zoom to cursor · `Cmd/Ctrl+0` zoom-to-fit |
-| `Escape` | cancel gesture / clear selection |
-| `Shift`+click | toggle-select · arrow keys nudge (coalesced) |
-| `G` | snap-to-grid toggle (Stage 8) |
+| `Space`+drag or middle-drag | pan (grab/grabbing cursor) |
+| Wheel | zoom to cursor · `+`/`-`/`0` zoom steps/reset · Fit button zoom-to-fit · wheel+ctrl = pinch |
+| `Escape` | cancel gesture / clear selection / cancel polygon |
+| `Shift`+click | toggle-select · arrows nudge (coalesced) or pan |
+| `G` | snap-to-grid toggle (also `#` toolbar button) |
+| `Enter` / dblclick | commit polygon · dblclick text → reopen editor |
+| Drag & drop | import images/SVG at drop point |
 
-This map is a starting point; it gets revised as tools land (recorded in
-LEARNINGS.md if bindings conflict).
+Tool keys route through `engine.onToolRequest` → React state →
+`setTool` — the toolbar's pressed state stays React-owned.

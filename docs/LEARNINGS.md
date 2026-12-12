@@ -493,3 +493,41 @@ fidelity); async-race hygiene with debounced persistence.
 autosave of very large docs (write amplification — every debounced save
 rewrites the whole record); conflict strategy if the app is open in two
 tabs (last-writer-wins, currently unhandled).
+
+## Stage 12 — Wrap-up
+
+**What was done:** audited every doc against the code and fixed the drift.
+Two classes of rot showed up, handled differently:
+
+- **Stale plans** — LLD §9 still described the pre-implementation schema
+  (`docs`/`docData`/`assets` stores, `assetId` indirection). Rewrote to
+  the as-built reality (data-URL `src` inside `ImageShape` made a whole
+  asset store unnecessary). Same for ARCHITECTURE §7 and the module map.
+- **Doc-over-code lies** — toolbar tooltips advertised `(V)`/`(B)`/`(T)`
+  hotkeys and the shortcut map promised `G` for grid; nothing handled
+  them. Fixed the *code*, not the doc: `TOOL_KEYS` map →
+  `engine.onToolRequest` → React state (pressed-state stays React-owned),
+  plus `g` toggling the grid with `onViewChange` mirroring it back to
+  the toolbar. Verified live.
+
+**Closing retrospective (what actually mattered):**
+- The **command seam from Stage 4** paid off repeatedly: undo/redo was
+  nearly free in Stage 7, imports became "one undo step" by adding a
+  plural command, and every mutation audit in Stage 7 was a 5-minute
+  grep because there was exactly one mutation path.
+- **Side caches for DOM objects** (PathCache, ImageCache, textMetrics)
+  kept `Shape` plain data — which is what made persistence a
+  serialization problem of ~30 lines instead of a design problem.
+- **In-place doc replacement** (`loadDoc`, `debugSeed`) — object identity
+  as a first-class constraint, because tools close over `store.doc`.
+- **Measure before optimizing** — the Stage 10 WeakMap guess fixed
+  nothing; splitting the pass to attribute cull-vs-draw found the real
+  cost (hash lookups) and the honest fix was a flat typed array.
+- **Debounced writers + lifecycle ops need an ordering contract** — the
+  two Stage 11 races (stranded edits, resurrected meta) are the same
+  bug shape: the timer and the swap disagreed about who owns the moment.
+- **Docs drift the moment code ships** — this stage existed precisely
+  because "docs as deliverable" and "docs as truth" diverge the moment
+  implementation makes a better decision than the plan did. The healthy
+  pattern: code wins, docs catch up, LEARNINGS records why the plan
+  changed.

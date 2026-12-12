@@ -53,8 +53,18 @@ import { MIN_SCALE, MAX_SCALE } from "./render/viewTransform";
 import { ToolRouter } from "../tools/router";
 import type { EnginePointerEvent, ToolContext } from "../tools/types";
 
-const PAN_STEP = 60; // screen px per arrow keypress (placeholder until Stage 8)
+const PAN_STEP = 60; // screen px per arrow keypress
 const ZOOM_STEP = 1.2; // multiplicative zoom per +/- keypress
+
+/** Single-key tool shortcuts — letters match the toolbar tooltips. */
+const TOOL_KEYS: Record<string, ToolId> = {
+  v: "select",
+  b: "pen",
+  r: "rect",
+  o: "ellipse",
+  l: "line",
+  t: "text",
+};
 
 export class Engine {
   private readonly store: Store;
@@ -421,6 +431,10 @@ export class Engine {
     this.store.setGridEnabled(on);
   }
 
+  get gridEnabled(): boolean {
+    return this.store.gridEnabled;
+  }
+
   // -- perf harness (Stage 10) ----------------------------------------------
 
   /** Frame stats for the dev HUD (fps EMA + paint durations), plus the
@@ -446,6 +460,11 @@ export class Engine {
     const g = this.store.gridSize;
     return { x: Math.round(p.x / g) * g, y: Math.round(p.y / g) * g };
   }
+
+  /** Tool keys (v/b/r/o/l/t) can't call `setTool` directly — React owns
+   *  the activeTool state (toolbar pressed-state). EditorCanvas assigns
+   *  this callback so the request round-trips through App state. */
+  onToolRequest: ((id: ToolId) => void) | null = null;
 
   setTool(id: ToolId): void {
     this.router.setActive(id);
@@ -630,6 +649,22 @@ export class Engine {
       }
       e.preventDefault();
       return;
+    }
+
+    // Single-key shortcuts (no modifiers) — tool letters match the
+    // toolbar tooltips; g toggles the snap grid.
+    if (!mod && !e.altKey) {
+      const tool = TOOL_KEYS[e.key.toLowerCase()];
+      if (tool) {
+        this.onToolRequest?.(tool);
+        e.preventDefault();
+        return;
+      }
+      if (e.key.toLowerCase() === "g") {
+        this.store.setGridEnabled(!this.store.gridEnabled);
+        e.preventDefault();
+        return;
+      }
     }
 
     const { view } = this.store;
