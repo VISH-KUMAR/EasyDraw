@@ -20,6 +20,8 @@ export function translateShape(s: Shape, dx: number, dy: number): Shape {
       return { ...s, points: s.points.map((p) => ({ x: p.x + dx, y: p.y + dy })) };
     case "text":
       return { ...s, x: s.x + dx, y: s.y + dy };
+    case "image":
+      return { ...s, x: s.x + dx, y: s.y + dy };
   }
 }
 
@@ -54,6 +56,8 @@ export function scaleShape(
         h: s.h * Math.abs(sy),
         fontSize: s.fontSize * Math.abs(sy),
       };
+    case "image":
+      return { ...s, x: fx(s.x), y: fy(s.y), w: s.w * sx, h: s.h * sy };
   }
 }
 

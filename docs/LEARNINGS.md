@@ -341,3 +341,44 @@ feels dead).
 **Open questions:** no "snap to shapes/alignment guides" (smart guides
 are a could-have); grid density collapse at very low zoom is a blunt
 skip (<6px cells); no multi-touch pinch for real touchscreens yet.
+
+---
+
+## Stage 9 — Import SVG & images (2026-12-12)
+
+**Built:** `ImageShape` (data-URL src inside the shape → serializable,
+undoable, persistence-ready) + `ImageCache` (PathCache pattern: models
+stay plain data, DOM objects live in side caches, `onReady` repaints);
+`engine/import/importFiles.ts` (FileReader → image, DOMParser → SVG walk
+with composed `transform` matrices + inherited fill/stroke); drag-drop +
+toolbar file-picker entry points; `AddShapesCommand` (plural) so SVG
+imports undo as one step.
+
+**Decisions:**
+- **Flatten `<path>` to polylines, don't carry `d` strings** — adding a
+  raw-path shape variant would have forced every downstream system
+  (bbox, scale/translate, hit test, serialization) to special-case it.
+  `getPointAtLength` sampling (~1.5u step, ≤2000 pts/subpath) keeps the
+  model closed under transforms for free. Fidelity cost: curves are
+  dense polygons — invisible in practice.
+- **data: URL over blob: URL** — blob URLs die with the page session;
+  data URLs serialize into IndexedDB unchanged (Stage 11 gets persistence
+  for free). Memory cost noted.
+- **Transform composition hand-rolled** — a 6-field affine multiply (~20
+  lines) covering matrix/translate/scale/rotate; getCTM() returns null
+  on detached nodes so DOM shortcuts weren't available anyway.
+- **Paint inheritance mirrors SVG** — fill/stroke/stroke-width inherit
+  down the tree (SVG default: black fill, no stroke); `none` → null.
+- **Circle/ellipse stay EllipseShape when the transform is axis-aligned**
+  (b,c == 0) — rotated ones flatten to paths; keeps resizable radii in
+  the common case.
+
+**Interview concepts:** the model-extension trade-off (new variant vs
+flattening — choose the option that keeps invariants cheap); File vs
+Blob vs dataURL for assets; detached-DOM parsing (`DOMParser` +
+`createElementNS` probes work without attachment); import = "one undo
+step" (composite command).
+
+**Open questions:** pasted-from-clipboard images (paste event) not yet;
+SVG `<use>`/symbols, CSS styles, text, gradients ignored (see
+docs/IMPORT.md); big-SVG perf (2000pt/subpath cap) unmeasured.

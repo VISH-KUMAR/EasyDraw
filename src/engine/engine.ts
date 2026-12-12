@@ -19,6 +19,9 @@ import { MoveShapesCommand, snapshotShapes } from "./commands/moveShapes";
 import { UpdateShapesCommand } from "./commands/updateShapes";
 import { createDoc } from "./model/shapes";
 import { PathCache } from "./model/pathCache";
+import { ImageCache } from "./model/imageCache";
+import { fileToShapes } from "./import/importFiles";
+import { AddShapesCommand } from "./commands/addShapes";
 import { createHitTester, HIT_TOL_PX } from "./hit/hitTest";
 import { RenderLoop } from "./render/renderLoop";
 import { drawScene } from "./render/scene";
@@ -36,6 +39,7 @@ export class Engine {
   private readonly loop: RenderLoop;
   private readonly router: ToolRouter;
   private readonly pathCache = new PathCache();
+  private readonly imageCache: ImageCache;
   private readonly sceneCtx: CanvasRenderingContext2D;
   private readonly overlayCtx: CanvasRenderingContext2D;
   private readonly unsubStore: () => void;
@@ -83,6 +87,9 @@ export class Engine {
         this.openTextEditor(world, fontSize, onDone, opts),
     };
     this.router = new ToolRouter(toolCtx);
+    // Image decode is async — when an image finishes loading we need a
+    // repaint, so the cache reports readiness back through the loop.
+    this.imageCache = new ImageCache(() => this.loop.markSceneDirty());
 
     this.loop = new RenderLoop(
       () =>
@@ -91,6 +98,7 @@ export class Engine {
           this.store.doc,
           this.store.view,
           this.pathCache,
+          this.imageCache,
           this.cssW,
           this.cssH,
           this.dpr,
@@ -120,6 +128,8 @@ export class Engine {
     scene.addEventListener("pointercancel", this.onPointerCancel);
     scene.addEventListener("dblclick", this.onDoubleClick);
     scene.addEventListener("wheel", this.onWheel, { passive: false });
+    scene.addEventListener("dragover", this.onDragOver);
+    scene.addEventListener("drop", this.onDrop);
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("keyup", this.onKeyUp);
 
@@ -452,6 +462,45 @@ export class Engine {
     this.store.updateView((v) => v.zoomAt(p, v.scale * factor));
   };
 
+  // -- file import (Stage 9) -------------------------------------------------
+
+  /** Import image/SVG files: raster → ImageShape, SVG → parsed shapes.
+   *  `world` is the drop point (content centers on it); omitted → viewport
+   *  center (file-picker path). Async — file reads + decode. */
+  async importFiles(files: FileList | File[] | null, world?: Pt): Promise<void> {
+    if (!files || files.length === 0) return;
+    const at =
+      world ??
+      this.store.view.screenToWorld({ x: this.cssW / 2, y: this.cssH / 2 });
+    for (const file of files) {
+      try {
+        const shapes = await fileToShapes(file, at);
+        if (shapes.length === 1) {
+          this.store.dispatch(new AddShapeCommand(shapes[0]!));
+        } else if (shapes.length > 1) {
+          this.store.dispatch(new AddShapesCommand(shapes));
+        }
+      } catch (err) {
+        console.warn(`Import failed for ${file.name}:`, err);
+      }
+    }
+  }
+
+  private onDragOver = (e: DragEvent): void => {
+    e.preventDefault(); // required — says "we accept drops here"
+    if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+  };
+
+  private onDrop = (e: DragEvent): void => {
+    e.preventDefault();
+    const rect = this.scene.getBoundingClientRect();
+    const world = this.store.view.screenToWorld({
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+    });
+    void this.importFiles(e.dataTransfer?.files ?? null, world);
+  };
+
   // -- drawing style --------------------------------------------------------
 
   /** Toolbar color changes: set the style for future shapes; if a
@@ -535,6 +584,8 @@ export class Engine {
     this.scene.removeEventListener("pointercancel", this.onPointerCancel);
     this.scene.removeEventListener("dblclick", this.onDoubleClick);
     this.scene.removeEventListener("wheel", this.onWheel);
+    this.scene.removeEventListener("dragover", this.onDragOver);
+    this.scene.removeEventListener("drop", this.onDrop);
     window.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("keyup", this.onKeyUp);
     this.closeTextEditor(null);

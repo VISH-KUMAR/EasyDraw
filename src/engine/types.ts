@@ -105,7 +105,26 @@ export interface TextShape extends ShapeBase {
   fontFamily: string;
 }
 
-export type Shape = RectShape | EllipseShape | LineShape | PathShape | TextShape;
+/** Raster image (imported). `src` is a data: URL — bytes ride inside the
+ *  shape so the doc stays serializable and undo/redo is pure data. The
+ *  drawable HTMLImageElement lives in a side cache keyed by src (same
+ *  pattern as PathCache — models stay plain data). */
+export interface ImageShape extends ShapeBase {
+  type: "image";
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  src: string;
+}
+
+export type Shape =
+  | RectShape
+  | EllipseShape
+  | LineShape
+  | PathShape
+  | TextShape
+  | ImageShape;
 
 // ---------------------------------------------------------------------------
 // Doc — the single source of truth (docs/LLD.md §2)

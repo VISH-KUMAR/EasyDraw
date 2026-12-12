@@ -7,6 +7,7 @@ import type {
   Doc,
   EllipseShape,
   Id,
+  ImageShape,
   LineShape,
   PathShape,
   Pt,
@@ -87,6 +88,17 @@ export function pathShape(
 
 /** Text shape — w/h measured NOW (DOM) and baked into the shape, so
  *  shapeBBox/hitTest/serialization never need a canvas context. */
+export function imageShape(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  src: string,
+  style: Partial<Style> = {},
+): ImageShape {
+  return { id: newId(), type: "image", x, y, w, h, src, style: { ...DEFAULT_STYLE, ...style } };
+}
+
 export function textShape(
   x: number,
   y: number,
@@ -141,6 +153,13 @@ export function shapeBBox(shape: Shape): BBox {
       return bboxFromPoints(shape.points);
     case "text":
       // w/h are measured and stored on the shape — exact box.
+      return {
+        minX: shape.x,
+        minY: shape.y,
+        maxX: shape.x + shape.w,
+        maxY: shape.y + shape.h,
+      };
+    case "image":
       return {
         minX: shape.x,
         minY: shape.y,
@@ -210,6 +229,11 @@ export function shapeToPath2D(shape: Shape): Path2D {
     case "text":
       // No Path2D representation — the renderer uses fillText and the
       // hit tester uses the stored box. Empty path is a safe fallback.
+      break;
+    case "image":
+      // Hit test = the image's own rect (the renderer draws, not strokes,
+      // this path — the image itself is the pixel content).
+      p.rect(shape.x, shape.y, shape.w, shape.h);
       break;
   }
   return p;

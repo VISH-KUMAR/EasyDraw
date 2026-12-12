@@ -12,12 +12,14 @@ API. Developed in stages; see `EDITOR_APP_PROMPT.md` for the process.
 - [`docs/LEARNINGS.md`](docs/LEARNINGS.md) — per-stage decisions, lessons, interview notes
 - [`docs/TASKS.md`](docs/TASKS.md) — stage-by-stage checklist (live status)
 - [`docs/CONFIG.md`](docs/CONFIG.md) — tsconfig ×3 + vite.config explained line by line
+- [`docs/IMPORT.md`](docs/IMPORT.md) — supported import formats + SVG fidelity limits
 
 ## Status
 
-Stage 8 (interaction polish) — Space/middle-drag pan, wheel + pinch zoom,
-zoom controls with fit, snap-to-grid, double-click text editing. Undo/
-redo via keys and toolbar buttons.
+Stage 9 (import) — toolbar Import button + drag & drop: raster files
+become `ImageShape`s (data-URL bytes inside the doc), SVGs parse into
+native shapes (paths flatten to polylines — see docs/IMPORT.md for
+fidelity limits). Every import is one undo step.
 
 ## Develop
 

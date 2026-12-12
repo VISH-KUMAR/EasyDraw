@@ -86,9 +86,10 @@ Ticked = implemented & verified. Legend: `[x]` done · `[~]` in progress · `[ ]
 
 ## Stage 9 — Import SVG & images
 
-- [ ] Image: file input / drag-drop → `createImageBitmap` → image shape (aspect kept, drop point, world coords)
-- [ ] SVG: parse → shapes/paths → model or `Path2D`; document fidelity limits
-- [ ] Verify: real SVG + PNG imported, selectable/movable/undoable
+- [x] Image: file input / drag-drop → data-URL `ImageShape` (aspect kept, centers on drop point, world coords)
+- [x] SVG: DOMParser → shapes; paths flatten via `getPointAtLength`; transforms/attrs inherited; `docs/IMPORT.md` records fidelity limits
+- [x] `AddShapesCommand` — multi-shape import = one undo step
+- [x] Verify: real SVG (rect/circle/path+transform) + PNG imported, selectable/movable/undoable — tested live
 
 ## Stage 10 — Optimization pass
 

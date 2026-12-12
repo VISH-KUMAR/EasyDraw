@@ -8,6 +8,7 @@
 import type { Doc } from "../types";
 import type { ViewTransform } from "./viewTransform";
 import type { PathCache } from "../model/pathCache";
+import type { ImageCache } from "../model/imageCache";
 import { shapeBBox } from "../model/shapes";
 import { bboxIntersects } from "../geometry/bbox";
 import type { BBox } from "../geometry/bbox";
@@ -29,6 +30,7 @@ export function drawScene(
   doc: Doc,
   view: ViewTransform,
   cache: PathCache,
+  imageCache: ImageCache,
   cssW: number,
   cssH: number,
   dpr: number,
@@ -68,6 +70,14 @@ export function drawScene(
       ctx.textBaseline = "top";
       ctx.fillStyle = st.stroke;
       ctx.fillText(shape.text, shape.x, shape.y);
+      continue;
+    }
+
+    // Raster images: pixels from the ImageCache (null while decoding —
+    // skip this frame, the cache's onReady repaints us).
+    if (shape.type === "image") {
+      const img = imageCache.get(shape.src);
+      if (img) ctx.drawImage(img, shape.x, shape.y, shape.w, shape.h);
       continue;
     }
 

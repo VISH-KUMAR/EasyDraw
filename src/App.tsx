@@ -54,6 +54,17 @@ export default function App() {
           onRedo={() => engine?.redo()}
           gridEnabled={gridEnabled}
           onToggleGrid={setGridEnabled}
+          onImport={() => {
+            // Ephemeral file input — created per click so `change` always
+            // fires (re-picking the same file included). The engine
+            // handles the rest: raster → ImageShape, SVG → parsed shapes.
+            const input = document.createElement("input");
+            input.type = "file";
+            input.accept = "image/*,.svg";
+            input.multiple = true;
+            input.onchange = () => void engine?.importFiles(input.files);
+            input.click();
+          }}
         />
         <EditorCanvas
           activeTool={activeTool}

@@ -30,6 +30,7 @@ interface Props {
   onRedo: () => void;
   gridEnabled: boolean;
   onToggleGrid: (on: boolean) => void;
+  onImport: () => void;
 }
 
 /** Drawing/select tools, top to bottom — matches the shortcut map in
@@ -201,6 +202,7 @@ export default function Toolbar({
   onRedo,
   gridEnabled,
   onToggleGrid,
+  onImport,
 }: Props) {
   return (
     <nav className="toolbar" aria-label="Drawing tools">
@@ -238,7 +240,7 @@ export default function Toolbar({
 
       <div className="divider" />
 
-      <button className="tool-btn" title="Import image/SVG (Stage 9)" disabled>
+      <button className="tool-btn" title="Import image/SVG" onClick={onImport}>
         <ImportIcon />
       </button>
 
