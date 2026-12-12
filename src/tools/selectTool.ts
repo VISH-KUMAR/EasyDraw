@@ -316,7 +316,10 @@ export class SelectTool implements Tool {
     this.state = { mode: "idle" };
     this.ctx.patchEphemeral({ moveOffset: null, marquee: null });
     this.ctx.setPreview(null);
-    this.ctx.setCursor("default");
+    // Clear the INLINE cursor — an inline style would override the
+    // data-tool stylesheet (crosshair etc.) on the next tool. Empty
+    // string hands cursor control back to CSS.
+    this.ctx.setCursor("");
   }
 
   /** Idle-time cursor: resize cursor over handles, move over selection. */

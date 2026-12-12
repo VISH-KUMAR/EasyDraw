@@ -200,6 +200,18 @@ nudge with command merging.
   tolerance floor `max(strokeWidth, tol*2)` keeps 1px lines clickable.
 - Reordering pointerdown checks matters: handle → shape → empty. Testing
   shape first would steal resizes near edges.
+- **The 2× canvas bug (found live):** `canvas.width`/`height` HTML
+  attributes are *presentation styles* — we set them to cssSize×dpr and
+  never declared a CSS size, so on Retina the canvas DISPLAYED at 2× the
+  host box. Pointer math (displayed space) vs render math (backing space)
+  diverged → shapes landed at 2× the cursor offset. Fix: `width/height:
+  100%` on `.canvas-host canvas`. Symptom only shows on dpr≠1 — classic
+  "works on my non-Retina machine" class of bug.
+- **Cursor stuck after Select:** `canvas.style.cursor` (inline, for handle
+  cursors) silently overrides the `data-tool` stylesheet — and `onCancel`
+  wrote `"default"` on every switch. Fix: clear the inline style (`""`)
+  on tool switch; never write a "default" value that masks CSS. Two cursor
+  systems (imperative vs declarative) need an explicit hand-off point.
 
 **Interview concepts:** discriminated-union state machines (tagged state
 objects > boolean soup); hit-testing strategy (broad-phase bbox +

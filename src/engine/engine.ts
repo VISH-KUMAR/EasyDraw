@@ -109,11 +109,24 @@ export class Engine {
     scene.addEventListener("wheel", this.onWheel, { passive: false });
     window.addEventListener("keydown", this.onKeyDown);
 
+    // Dev debugging handle — lets the console/tests inspect the model.
+    if (import.meta.env.DEV) {
+      (window as unknown as { __engine: Engine }).__engine = this;
+    }
+
     this.loop.start();
+  }
+
+  /** Read-only access for debugging/tests. */
+  get debugStore(): Store {
+    return this.store;
   }
 
   setTool(id: ToolId): void {
     this.router.setActive(id);
+    // Tool switch resets inline cursor — the data-tool CSS attribute
+    // (crosshair/text/etc.) applies once the inline style is gone.
+    this.scene.style.cursor = "";
   }
 
   /** Called by EditorCanvas' ResizeObserver. Sizes both backing stores to
@@ -163,7 +176,13 @@ export class Engine {
   private onPointerDown = (e: PointerEvent): void => {
     // Capture on the scene canvas: drags that leave the element still
     // complete, and pointerup always arrives (docs/LLD.md §5).
-    this.scene.setPointerCapture(e.pointerId);
+    // Guarded: throws on synthetic/stale pointerIds (e.g. some test paths,
+    // pointercancel races) — drawing must still work without capture.
+    try {
+      this.scene.setPointerCapture(e.pointerId);
+    } catch {
+      /* pointer is already gone or not a real pointer */
+    }
     this.router.onPointerDown(this.toEngineEvent(e));
   };
 

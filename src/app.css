@@ -151,10 +151,17 @@ body,
 
 /* Two stacked layers: the scene bitmap (expensive, repaints on doc/view
  * changes only) and the overlay (cheap chrome: selection, marquee,
- * previews — repaints freely during gestures). See docs/ARCHITECTURE.md §8. */
+ * previews — repaints freely during gestures). See docs/ARCHITECTURE.md §8.
+ *
+ * width/height:100% is load-bearing, not cosmetic: the canvas WIDTH/HEIGHT
+ * HTML attributes are presentation styles — we set them to cssSize×dpr every
+ * resize, so without an explicit CSS size the element DISPLAYS at backing-
+ * store size (2× on Retina), silently breaking the pointer↔pixel mapping. */
 .canvas-host canvas {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
   display: block;
   touch-action: none; /* pointer events, not browser gestures */
 }
