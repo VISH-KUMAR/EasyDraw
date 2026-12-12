@@ -99,10 +99,10 @@ Ticked = implemented & verified. Legend: `[x]` done · `[~]` in progress · `[ ]
 
 ## Stage 11 — Persistence & export
 
-- [ ] Debounced autosave → IndexedDB; restore on load; `beforeunload`/`visibilitychange` flush
-- [ ] Multi-document: doc list UI (new/rename/switch/delete) on the `docId`-keyed schema
-- [ ] Export PNG (re-render at chosen scale), SVG serialization, JSON save/load
-- [ ] Verify: refresh restores; exports open correctly
+- [x] Debounced autosave → IndexedDB (docs + meta + kv stores); restore on load via `lastDocId`; `beforeunload`/`visibilitychange` flush; flush-before-doc-switch
+- [x] Multi-document: TopBar "Documents" menu (list/new/open/delete) + rename via title field; delete-current switches to most recent
+- [x] Export PNG (offscreen `drawScene` at 1×/2×/4× over union bbox), SVG serialization, JSON save/load (import = new doc, fresh id)
+- [x] Verify: reload restores drawn shapes; PNG blob 3.2KB + valid SVG viewBox + JSON round-trip; delete-while-save-pending race tested live
 
 ## Stage 12 — Wrap-up
 

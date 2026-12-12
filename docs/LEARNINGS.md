@@ -440,3 +440,56 @@ whole cache-consistency strategy; knowing when O(n) beats O(log n)
 **Open questions:** does `fps` EMA mean anything in a throttled headless
 preview (reported 60-62fps while sceneMs was 180ms — the rAF clock lies
 under virtualization); tile-cache payoff at very large dense docs.
+
+## Stage 11 — Persistence & export
+
+**What was built:** `engine/persist/db.ts` (raw IndexedDB, three stores:
+`docs` full records, `meta` lightweight list entries, `kv` for
+`lastDocId`), debounced autosave on doc/selection events +
+beforeunload/visibilitychange flush, `store.loadDoc` (in-place doc swap —
+identity survives because tools captured the reference; history stacks
+die with the old doc), multi-doc engine API + TopBar menus, and
+`export/exportFiles.ts` (PNG via offscreen `drawScene` at chosen scale,
+SVG serialization, JSON save/load).
+
+**Decisions:**
+- **`loadDoc` mutates in place, never replaces** — tools closed over
+  `store.doc` at construction; swapping the object would orphan them.
+  Same trick as `debugSeed`. Selection and ephemeral state ride along.
+- **Separate `meta` store** — the doc list renders without loading
+  megabytes of image data-URLs; `getAll` on `docs` would.
+- **Serialization boundary is `serializeDoc`/`deserializeDoc`** — Map/Set
+  ↔ arrays, `schemaVersion` checked on read (throws on unknown —
+  migration code lands here when the schema changes).
+- **PNG export reuses `drawScene`** with fresh PathCache/ImageCache and
+  `dpr = scale` — export can't diverge from on-screen rendering because
+  it IS on-screen rendering. Images awaited via a bounded ensure-loop.
+- **Arrowhead math extracted to `arrowHeadTriangle`** — SVG export and
+  `shapeToPath2D` share one geometry source (same "don't let export
+  diverge" principle).
+- **JSON import gets a fresh id** — re-importing a doc's own export
+  makes a copy, never overwrites.
+
+**Two races found by testing, both fixed:**
+- *Switch-during-debounce*: draw → switch doc inside the 800ms window →
+  the pending save fired on the NEW doc; the old doc's last edits were
+  stranded. Fix: `persistNow()` before every doc swap
+  (open/new/importJson).
+- *Delete-resurrection*: a scheduled save could fire between
+  `deleteDoc()` and the switch, re-putting the deleted doc's meta.
+  Fix: cancel the timer first; `switchToDoc` doesn't flush (the outgoing
+  doc no longer exists).
+- General lesson: **a debounced writer and lifecycle operations
+  (switch/delete) must agree on ordering** — either flush-then-act or
+  cancel-then-act; "let the debounce sort it out" silently loses data.
+
+**Interview concepts:** in-place swap vs object replacement (aliasing as
+an architectural constraint); dual-write stores for cheap listing;
+serialize-at-the-edge (Map/Set are internal, arrays are the wire form);
+"export = render" reuse vs parallel exporter (choose reuse for
+fidelity); async-race hygiene with debounced persistence.
+
+**Open questions:** schema migrations when `schemaVersion` bumps;
+autosave of very large docs (write amplification — every debounced save
+rewrites the whole record); conflict strategy if the app is open in two
+tabs (last-writer-wins, currently unhandled).

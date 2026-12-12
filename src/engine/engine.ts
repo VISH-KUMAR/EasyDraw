@@ -17,7 +17,27 @@ import { AddShapeCommand } from "./commands/addShape";
 import { DeleteShapesCommand } from "./commands/deleteShapes";
 import { MoveShapesCommand, snapshotShapes } from "./commands/moveShapes";
 import { UpdateShapesCommand } from "./commands/updateShapes";
-import { createDoc } from "./model/shapes";
+import { createDoc, newId } from "./model/shapes";
+import {
+  saveDoc,
+  saveMeta,
+  loadDoc,
+  listDocs,
+  deleteDoc,
+  kvGet,
+  kvSet,
+  docMeta,
+  deserializeDoc,
+} from "./persist/db";
+import type { DocMeta } from "./persist/db";
+import {
+  docToPngBlob,
+  docToSvgString,
+  docToJsonString,
+  jsonToDoc,
+  downloadBlob,
+  downloadText,
+} from "./export/exportFiles";
 import { PathCache } from "./model/pathCache";
 import { ImageCache } from "./model/imageCache";
 import { buildSeedShapes } from "./seedDoc";
@@ -54,6 +74,10 @@ export class Engine {
   private spaceHeld = false;
   /** Non-null while a pan drag is in progress (last clientX/Y). */
   private panLast: Pt | null = null;
+  /** Debounce timer for autosave — doc edits coalesce into one IDB write. */
+  private saveTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly docListeners = new Set<() => void>();
+  private readonly unsubAutosave: () => void;
 
   constructor(
     private readonly scene: HTMLCanvasElement,
@@ -129,6 +153,14 @@ export class Engine {
       this.loop.markOverlayDirty();
     });
 
+    // Autosave rides doc+selection events (selection travels with
+    // autosave per LLD §2); coalesced by a short debounce.
+    this.unsubAutosave = this.store.subscribe((kind) => {
+      if (kind === "doc" || kind === "selection") this.scheduleSave();
+    });
+    window.addEventListener("beforeunload", this.onFlush);
+    document.addEventListener("visibilitychange", this.onFlush);
+
     scene.addEventListener("pointerdown", this.onPointerDown);
     scene.addEventListener("pointermove", this.onPointerMove);
     scene.addEventListener("pointerup", this.onPointerUp);
@@ -151,6 +183,158 @@ export class Engine {
   /** Read-only access for debugging/tests. */
   get debugStore(): Store {
     return this.store;
+  }
+
+  // -- persistence (Stage 11): autosave + multi-document -----------------
+
+  /** Restore the last-open doc (or keep the fresh "Untitled" and persist
+   *  it so it appears in the doc list). Called once from React after
+   *  construction — IDB is async, the engine can't await in a ctor. */
+  async init(): Promise<void> {
+    try {
+      const lastId = await kvGet<string>("lastDocId");
+      const rec = lastId ? await loadDoc(lastId) : undefined;
+      if (rec) {
+        this.store.loadDoc(deserializeDoc(rec));
+      } else {
+        await this.persistNow();
+      }
+      await kvSet("lastDocId", this.store.doc.id);
+    } catch (err) {
+      // IDB unavailable (private mode, quota, disabled) — run in-memory.
+      console.warn("[easydraw] persistence unavailable:", err);
+    }
+    this.notifyDocChange();
+  }
+
+  get docId(): string {
+    return this.store.doc.id;
+  }
+
+  get docName(): string {
+    return this.store.doc.name;
+  }
+
+  /** Fires when the CURRENT document changes (init restore, open, new,
+   *  rename, JSON import) — App re-reads docName/list from us. */
+  onDocChange(fn: () => void): () => void {
+    this.docListeners.add(fn);
+    return () => this.docListeners.delete(fn);
+  }
+
+  private notifyDocChange(): void {
+    for (const fn of this.docListeners) fn();
+  }
+
+  private scheduleSave(): void {
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => void this.persistNow(), 800);
+  }
+
+  private async persistNow(): Promise<void> {
+    this.saveTimer = null;
+    try {
+      await Promise.all([saveDoc(this.store.doc), saveMeta(docMeta(this.store.doc))]);
+    } catch (err) {
+      console.warn("[easydraw] autosave failed:", err);
+    }
+  }
+
+  private readonly onFlush = (): void => {
+    // Page hiding/closing — IDB puts are async; fire-and-forget is the
+    // best we can do here (the write usually lands before teardown).
+    if (this.saveTimer || document.visibilityState === "hidden")
+      void this.persistNow();
+  };
+
+  listDocs(): Promise<DocMeta[]> {
+    return listDocs().then((ms) =>
+      ms.sort((a, b) => b.updatedAt - a.updatedAt),
+    );
+  }
+
+  /** Create a blank doc, switch to it, persist. */
+  async newDocument(name = "Untitled"): Promise<void> {
+    await this.persistNow(); // flush pending edits on the OUTGOING doc
+    const doc = createDoc(name);
+    this.store.loadDoc(doc);
+    await this.persistNow();
+    await kvSet("lastDocId", doc.id);
+    this.notifyDocChange();
+  }
+
+  /** Swap in a stored record (no flush — callers decide). */
+  private async switchToDoc(rec: Parameters<typeof deserializeDoc>[0]): Promise<void> {
+    this.store.loadDoc(deserializeDoc(rec));
+    await kvSet("lastDocId", this.store.doc.id);
+    this.notifyDocChange();
+  }
+
+  async openDocument(id: string): Promise<boolean> {
+    if (id === this.store.doc.id) return true;
+    await this.persistNow(); // don't strand debounced edits on the old doc
+    const rec = await loadDoc(id);
+    if (!rec) return false;
+    await this.switchToDoc(rec);
+    return true;
+  }
+
+  /** Rename the current doc — meta + doc record share the debounced
+   *  save, so typing in the name box doesn't write per keystroke. */
+  renameDocument(name: string): void {
+    this.store.doc.name = name;
+    this.scheduleSave();
+    this.notifyDocChange();
+  }
+
+  /** Delete a doc; deleting the current one switches to the most recent
+   *  other doc or a fresh Untitled. The debounce timer is cancelled FIRST —
+   *  a pending save firing mid-delete would resurrect the removed record. */
+  async deleteDocument(id: string): Promise<void> {
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    await deleteDoc(id);
+    if (id !== this.store.doc.id) return;
+    const rest = await this.listDocs();
+    if (rest.length > 0) {
+      const rec = await loadDoc(rest[0]!.id);
+      if (rec) {
+        await this.switchToDoc(rec); // outgoing doc is gone — nothing to flush
+        return;
+      }
+    }
+    const doc = createDoc("Untitled");
+    this.store.loadDoc(doc);
+    await this.persistNow();
+    await kvSet("lastDocId", doc.id);
+    this.notifyDocChange();
+  }
+
+  /** Import a .json doc export as a NEW document (never overwrites —
+   *  fresh id, so re-importing a doc's own export makes a copy). */
+  async importJson(file: File): Promise<void> {
+    await this.persistNow();
+    const { doc } = jsonToDoc(await file.text());
+    doc.id = newId();
+    this.store.loadDoc(doc);
+    await this.persistNow();
+    await kvSet("lastDocId", doc.id);
+    this.notifyDocChange();
+  }
+
+  // -- export (Stage 11) ----------------------------------------------------
+
+  async exportPng(scale = 2): Promise<void> {
+    const blob = await docToPngBlob(this.store.doc, scale);
+    downloadBlob(`${this.docName}.png`, blob);
+  }
+
+  exportSvg(): void {
+    downloadText(`${this.docName}.svg`, docToSvgString(this.store.doc), "image/svg+xml");
+  }
+
+  exportJson(): void {
+    downloadText(`${this.docName}.json`, docToJsonString(this.store.doc));
   }
 
   // -- history (undo/redo) — public facade for the toolbar ---------------
@@ -602,6 +786,10 @@ export class Engine {
 
   destroy(): void {
     this.unsubStore();
+    this.unsubAutosave();
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    window.removeEventListener("beforeunload", this.onFlush);
+    document.removeEventListener("visibilitychange", this.onFlush);
     this.scene.removeEventListener("pointerdown", this.onPointerDown);
     this.scene.removeEventListener("pointermove", this.onPointerMove);
     this.scene.removeEventListener("pointerup", this.onPointerUp);

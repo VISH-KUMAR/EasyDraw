@@ -69,7 +69,7 @@ body,
   flex: 1;
 }
 
-.topbar .export-btn {
+.topbar .topbar-btn {
   font-size: 13px;
   color: var(--icon);
   background: transparent;
@@ -79,8 +79,96 @@ body,
   cursor: pointer;
 }
 
-.topbar .export-btn:hover {
+.topbar .topbar-btn:hover {
   background: #f0f0f0;
+}
+
+/* ---- TopBar dropdown menus (docs / export) — same fixed-popover pattern
+ * as .color-pop (must escape overflow-clipping ancestors). ---- */
+.menu-pop {
+  position: fixed;
+  z-index: 30;
+  background: #fff;
+  border: 1px solid var(--chrome-border);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(60, 64, 67, 0.25);
+  padding: 6px;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  color: #3c4043;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.menu-item:hover {
+  background: #f1f3f4;
+}
+
+.menu-row {
+  display: flex;
+  align-items: center;
+}
+
+.menu-row.current .doc-item-name {
+  font-weight: 600;
+}
+
+.menu-row .doc-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.doc-item-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.doc-item-count {
+  font-size: 11px;
+  color: #80868b;
+}
+
+.menu-icon {
+  border: none;
+  background: none;
+  color: #80868b;
+  font-size: 15px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.menu-icon:hover {
+  background: #fce8e6;
+  color: #d93025;
+}
+
+.menu-sep {
+  height: 1px;
+  background: var(--chrome-border);
+  margin: 4px 2px;
+}
+
+.menu-empty {
+  font-size: 12px;
+  color: #80868b;
+  padding: 6px 10px;
 }
 
 /* ---- Body: toolbar + canvas ---- */

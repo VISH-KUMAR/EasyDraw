@@ -161,4 +161,22 @@ export class Store {
     }
     this.emit("doc");
   }
+
+  /** Swap in a different document IN PLACE (Stage 11): the doc object's
+   *  identity must survive because tools captured the reference at
+   *  construction. New doc = new history — both stacks die here. */
+  loadDoc(source: Doc): void {
+    this.doc.id = source.id;
+    this.doc.name = source.name;
+    this.doc.schemaVersion = source.schemaVersion;
+    this.doc.shapes = new Map(source.shapes);
+    this.doc.order = [...source.order];
+    this.doc.selection = new Set(source.selection);
+    this.undoStack.length = 0;
+    this.redoStack.length = 0;
+    this.ephemeral.previewShape = null;
+    this.ephemeral.moveOffset = null;
+    this.ephemeral.marquee = null;
+    this.emit("doc");
+  }
 }

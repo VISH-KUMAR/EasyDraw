@@ -213,21 +213,11 @@ export function shapeToPath2D(shape: Shape): Path2D {
         // renderer fills line+arrow paths with the stroke color — the
         // open line subpath fills to zero area (invisible), only the
         // triangle shows. One Path2D, no split paths needed.
-        const dx = shape.x2 - shape.x1;
-        const dy = shape.y2 - shape.y1;
-        const len = Math.hypot(dx, dy);
-        if (len > 0) {
-          const ux = dx / len;
-          const uy = dy / len;
-          const headLen = Math.max(5 * shape.style.strokeWidth, 6);
-          const headWid = headLen * 0.65;
-          const bx = shape.x2 - ux * headLen; // base center
-          const by = shape.y2 - uy * headLen;
-          const px = -uy; // perpendicular unit
-          const py = ux;
-          p.moveTo(shape.x2, shape.y2);
-          p.lineTo(bx + (px * headWid) / 2, by + (py * headWid) / 2);
-          p.lineTo(bx - (px * headWid) / 2, by - (py * headWid) / 2);
+        const tri = arrowHeadTriangle(shape);
+        if (tri) {
+          p.moveTo(tri[0].x, tri[0].y);
+          p.lineTo(tri[1].x, tri[1].y);
+          p.lineTo(tri[2].x, tri[2].y);
           p.closePath();
         }
       }
@@ -252,4 +242,27 @@ export function shapeToPath2D(shape: Shape): Path2D {
       break;
   }
   return p;
+}
+
+/** Arrowhead triangle for a `head === "arrow"` line, in world units —
+ *  [tip, wing1, wing2]. Shared by `shapeToPath2D` and the SVG exporter
+ *  so both draw identical geometry. Null for zero-length lines. */
+export function arrowHeadTriangle(shape: LineShape): [Pt, Pt, Pt] | null {
+  const dx = shape.x2 - shape.x1;
+  const dy = shape.y2 - shape.y1;
+  const len = Math.hypot(dx, dy);
+  if (len === 0) return null;
+  const ux = dx / len;
+  const uy = dy / len;
+  const headLen = Math.max(5 * shape.style.strokeWidth, 6);
+  const headWid = headLen * 0.65;
+  const bx = shape.x2 - ux * headLen; // base center
+  const by = shape.y2 - uy * headLen;
+  const px = -uy; // perpendicular unit
+  const py = ux;
+  return [
+    { x: shape.x2, y: shape.y2 },
+    { x: bx + (px * headWid) / 2, y: by + (py * headWid) / 2 },
+    { x: bx - (px * headWid) / 2, y: by - (py * headWid) / 2 },
+  ];
 }

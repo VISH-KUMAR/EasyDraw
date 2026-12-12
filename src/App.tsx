@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ToolId } from "./engine/types";
 import type { Engine } from "./engine/engine";
+import type { DocMeta } from "./engine/persist/db";
 import TopBar from "./ui/TopBar";
 import Toolbar from "./ui/Toolbar";
 import EditorCanvas from "./ui/EditorCanvas";
@@ -20,6 +21,7 @@ export default function App() {
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
   const [gridEnabled, setGridEnabled] = useState(false);
+  const [docs, setDocs] = useState<DocMeta[]>([]);
 
   // Mirror undo/redo availability for the toolbar buttons. The engine
   // fires on every history mutation; we sync once on subscribe.
@@ -37,9 +39,36 @@ export default function App() {
     return engine.onHistoryChange(sync);
   }, [engine]);
 
+  // Persistence bootstrap: restore the last-open doc, then keep the
+  // TopBar name + doc list mirrored on every doc change.
+  useEffect(() => {
+    if (!engine) return;
+    const refresh = () => {
+      setDocName(engine.docName);
+      void engine.listDocs().then(setDocs);
+    };
+    void engine.init().then(refresh);
+    return engine.onDocChange(refresh);
+  }, [engine]);
+
   return (
     <div className="app">
-      <TopBar docName={docName} onRename={setDocName} />
+      <TopBar
+        docName={docName}
+        currentDocId={engine?.docId ?? null}
+        docs={docs}
+        onRename={(n) => {
+          setDocName(n);
+          engine?.renameDocument(n);
+        }}
+        onOpenDoc={(id) => void engine?.openDocument(id)}
+        onNewDoc={() => void engine?.newDocument()}
+        onDeleteDoc={(id) => void engine?.deleteDocument(id)}
+        onImportJson={(f) => void engine?.importJson(f)}
+        onExportPng={(s) => void engine?.exportPng(s)}
+        onExportSvg={() => engine?.exportSvg()}
+        onExportJson={() => engine?.exportJson()}
+      />
       <div className="app-body">
         <Toolbar
           activeTool={activeTool}
