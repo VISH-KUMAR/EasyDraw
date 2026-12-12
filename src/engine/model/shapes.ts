@@ -13,7 +13,9 @@ import type {
   RectShape,
   Shape,
   Style,
+  TextShape,
 } from "../types";
+import { measureText } from "./textMetrics";
 import { DEFAULT_STYLE, SCHEMA_VERSION } from "../types";
 import type { BBox } from "../geometry/bbox";
 import { bboxFromPoints } from "../geometry/bbox";
@@ -69,8 +71,9 @@ export function lineShape(
   x2: number,
   y2: number,
   style: Partial<Style> = {},
+  head?: "arrow",
 ): LineShape {
-  return { id: newId(), type: "line", x1, y1, x2, y2, style: { ...DEFAULT_STYLE, ...style } };
+  return { id: newId(), type: "line", x1, y1, x2, y2, head, style: { ...DEFAULT_STYLE, ...style } };
 }
 
 export function pathShape(
@@ -79,6 +82,31 @@ export function pathShape(
   style: Partial<Style> = {},
 ): PathShape {
   return { id: newId(), type: "path", points, closed, style: { ...DEFAULT_STYLE, ...style } };
+}
+
+/** Text shape — w/h measured NOW (DOM) and baked into the shape, so
+ *  shapeBBox/hitTest/serialization never need a canvas context. */
+export function textShape(
+  x: number,
+  y: number,
+  text: string,
+  fontSize: number,
+  fontFamily: string,
+  style: Partial<Style> = {},
+): TextShape {
+  const { w, h } = measureText(text, fontSize, fontFamily);
+  return {
+    id: newId(),
+    type: "text",
+    x,
+    y,
+    text,
+    w,
+    h,
+    fontSize,
+    fontFamily,
+    style: { ...DEFAULT_STYLE, ...style },
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -110,6 +138,14 @@ export function shapeBBox(shape: Shape): BBox {
       ]);
     case "path":
       return bboxFromPoints(shape.points);
+    case "text":
+      // w/h are measured and stored on the shape — exact box.
+      return {
+        minX: shape.x,
+        minY: shape.y,
+        maxX: shape.x + shape.w,
+        maxY: shape.y + shape.h,
+      };
   }
 }
 
@@ -134,10 +170,34 @@ export function shapeToPath2D(shape: Shape): Path2D {
     case "ellipse":
       p.ellipse(shape.cx, shape.cy, shape.rx, shape.ry, 0, 0, Math.PI * 2);
       break;
-    case "line":
+    case "line": {
       p.moveTo(shape.x1, shape.y1);
       p.lineTo(shape.x2, shape.y2);
+      if (shape.head === "arrow") {
+        // Arrowhead: filled triangle appended to the same path. The
+        // renderer fills line+arrow paths with the stroke color — the
+        // open line subpath fills to zero area (invisible), only the
+        // triangle shows. One Path2D, no split paths needed.
+        const dx = shape.x2 - shape.x1;
+        const dy = shape.y2 - shape.y1;
+        const len = Math.hypot(dx, dy);
+        if (len > 0) {
+          const ux = dx / len;
+          const uy = dy / len;
+          const headLen = Math.max(5 * shape.style.strokeWidth, 6);
+          const headWid = headLen * 0.65;
+          const bx = shape.x2 - ux * headLen; // base center
+          const by = shape.y2 - uy * headLen;
+          const px = -uy; // perpendicular unit
+          const py = ux;
+          p.moveTo(shape.x2, shape.y2);
+          p.lineTo(bx + (px * headWid) / 2, by + (py * headWid) / 2);
+          p.lineTo(bx - (px * headWid) / 2, by - (py * headWid) / 2);
+          p.closePath();
+        }
+      }
       break;
+    }
     case "path": {
       const [first, ...rest] = shape.points;
       if (!first) break;
@@ -146,6 +206,10 @@ export function shapeToPath2D(shape: Shape): Path2D {
       if (shape.closed) p.closePath();
       break;
     }
+    case "text":
+      // No Path2D representation — the renderer uses fillText and the
+      // hit tester uses the stored box. Empty path is a safe fallback.
+      break;
   }
   return p;
 }

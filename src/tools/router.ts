@@ -10,6 +10,9 @@ import { PenTool } from "./penTool";
 import { RectTool } from "./rectTool";
 import { EllipseTool } from "./ellipseTool";
 import { LineTool } from "./lineTool";
+import { PolygonTool } from "./polygonTool";
+import { StarTool } from "./starTool";
+import { ArrowTool } from "./arrowTool";
 import { TextTool } from "./textTool";
 
 export class ToolRouter {
@@ -23,6 +26,9 @@ export class ToolRouter {
       ["rect", new RectTool(ctx)],
       ["ellipse", new EllipseTool(ctx)],
       ["line", new LineTool(ctx)],
+      ["polygon", new PolygonTool(ctx)],
+      ["star", new StarTool(ctx)],
+      ["arrow", new ArrowTool(ctx)],
       ["text", new TextTool(ctx)],
     ]);
     this.active = this.tools.get(initial)!;
@@ -45,6 +51,14 @@ export class ToolRouter {
 
   onPointerUp(e: EnginePointerEvent): void {
     this.active.onPointerUp(e);
+  }
+
+  onDoubleClick(e: EnginePointerEvent): void {
+    this.active.onDoubleClick?.(e);
+  }
+
+  onKeyDown(e: KeyboardEvent): void {
+    this.active.onKeyDown?.(e);
   }
 
   cancel(): void {

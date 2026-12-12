@@ -8,7 +8,7 @@
  * ephemeral state (overlay) and dispatch ONE command on commit.
  */
 import type { Command } from "../engine/commands/command";
-import type { Id, Pt, Shape, Doc } from "../engine/types";
+import type { Doc, Id, Pt, Shape, Style } from "../engine/types";
 import type { Ephemeral } from "../engine/store";
 import type { ViewTransform } from "../engine/render/viewTransform";
 
@@ -52,6 +52,15 @@ export interface ToolContext {
   pxToWorld(px: number): number;
   /** Set the canvas CSS cursor (select tool uses it for handles/hover). */
   setCursor(cursor: string): void;
+  /** The "current drawing style" — stroke/fill chosen in the toolbar. */
+  drawingStyle(): Style;
+  /** Open the DOM text editor at a world point; calls back with the
+   *  entered text, or null on cancel. Only one editor exists at a time. */
+  openTextEditor(
+    world: Pt,
+    fontSize: number,
+    onDone: (text: string | null) => void,
+  ): void;
 }
 
 export interface Tool {
@@ -60,4 +69,8 @@ export interface Tool {
   onPointerUp(e: EnginePointerEvent): void;
   /** Escape / pointercancel / tool-switch: drop any in-progress gesture. */
   onCancel(): void;
+  /** Optional: polygon closes on double-click. */
+  onDoubleClick?(e: EnginePointerEvent): void;
+  /** Optional: polygon commits on Enter, etc. */
+  onKeyDown?(e: KeyboardEvent): void;
 }

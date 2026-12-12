@@ -36,6 +36,9 @@ export function createHitTester(pathCache: PathCache) {
       if (pt.x < bb.minX || pt.x > bb.maxX || pt.y < bb.minY || pt.y > bb.maxY)
         continue;
 
+      // Text: the stored measured box IS the precise test — no Path2D.
+      if (shape.type === "text") return id;
+
       const path = pathCache.get(shape);
       const st = shape.style;
       if (st.fill && scratch.isPointInPath(path, pt.x, pt.y)) return id;

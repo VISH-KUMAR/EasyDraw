@@ -174,10 +174,169 @@ body,
 .canvas-host[data-tool="pen"] canvas,
 .canvas-host[data-tool="rect"] canvas,
 .canvas-host[data-tool="ellipse"] canvas,
-.canvas-host[data-tool="line"] canvas {
+.canvas-host[data-tool="line"] canvas,
+.canvas-host[data-tool="polygon"] canvas,
+.canvas-host[data-tool="star"] canvas,
+.canvas-host[data-tool="arrow"] canvas {
   cursor: crosshair;
 }
 
 .canvas-host[data-tool="text"] canvas {
   cursor: text;
+}
+
+/* ---- Color picker (MS Paint-style: one button → palette popover) ---- */
+
+/* Anchor for the absolutely-positioned popover. */
+.tool-wrap {
+  position: relative;
+}
+
+/* The toolbar button shows Color1/Color2 as overlapping squares —
+ * stroke in front (top-left), fill behind (bottom-right), like MS Paint. */
+.cb-pair {
+  position: relative;
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+.cb {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border: 1px solid #5f6368;
+  border-radius: 2px;
+  box-sizing: border-box;
+}
+
+.cb-pair .cb {
+  position: absolute;
+}
+
+.cb-pair .cb-front {
+  left: 0;
+  top: 0;
+  z-index: 1;
+}
+
+.cb-pair .cb-back {
+  right: 0;
+  bottom: 0;
+}
+
+/* Transparent/"none" color: white with a diagonal red slash. */
+.cb.none {
+  background: linear-gradient(
+    to top right,
+    #fff 42%,
+    #d93025 42%,
+    #d93025 58%,
+    #fff 58%
+  );
+}
+
+/* Invisible full-page layer that closes the popover on outside click. */
+.pop-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+
+/* position:fixed, NOT absolute-inside-.tool-wrap: the toolbar is a scroll
+ * container (overflow-y:auto), so an absolutely-positioned child extending
+ * past its right edge gets clipped — the popover rendered but was invisible.
+ * fixed's containing block is the viewport, escaping the clip. React sets
+ * left/top from the button's getBoundingClientRect() at open time. */
+.color-pop {
+  position: fixed;
+  z-index: 30;
+  background: #fff;
+  border: 1px solid var(--chrome-border);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(60, 64, 67, 0.25);
+  padding: 10px;
+  width: max-content;
+}
+
+/* Which slot the palette edits: Outline (stroke) or Fill. */
+.color-targets {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.color-target {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  color: #3c4043;
+  cursor: pointer;
+}
+
+.color-target:hover {
+  background: #f1f3f4;
+}
+
+.color-target.active {
+  border-color: var(--icon-active);
+  background: var(--icon-active-bg);
+}
+
+.color-grid {
+  display: grid;
+  grid-template-columns: repeat(10, 20px);
+  gap: 4px;
+}
+
+.swatch {
+  width: 20px;
+  aspect-ratio: 1;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  border-radius: 4px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.swatch:hover {
+  outline: 1px solid #5f6368;
+}
+
+.swatch:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* "No fill" swatch: white with a diagonal red slash — universal symbol. */
+.swatch.none {
+  background: linear-gradient(
+    to top right,
+    #fff 46%,
+    #d93025 46%,
+    #d93025 54%,
+    #fff 54%
+  );
+}
+
+/* ---- Text tool's DOM editor overlay ---- */
+
+.text-editor {
+  position: absolute;
+  z-index: 10;
+  min-width: 8ch;
+  padding: 2px 4px;
+  border: 1px dashed var(--icon-active);
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.95);
+  color: #1a1a1a;
+  resize: none;
+  overflow: hidden;
+  outline: none;
+  white-space: nowrap;
 }

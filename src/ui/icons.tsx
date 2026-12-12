@@ -60,6 +60,33 @@ export const TextIcon = (p: IconProps) => (
   </svg>
 );
 
+export const PolygonIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M9 2.5l5.5 4-2 6.5h-7l-2-6.5 5.5-4z" />
+  </svg>
+);
+
+export const StarIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M9 2l1.8 4.4L15.5 7l-3.6 3.2.9 5.3L9 13l-3.8 2.5.9-5.3L2.5 7l4.7-.6L9 2z" />
+  </svg>
+);
+
+export const ArrowIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M3 15L14 4" />
+    <path d="M8.5 4H14v5.5" />
+  </svg>
+);
+
+export const FillIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M11 2.5 4.6 8.9a1.8 1.8 0 000 2.5l3 3a1.8 1.8 0 002.5 0L16.5 8l-3-3-2.5-2.5z" />
+    <path d="M11 2.5l5.5 5.5" />
+    <path d="M14.8 12.6c.8 1.1 1.2 1.9 1.2 2.5a1.2 1.2 0 01-2.4 0c0-.6.4-1.4 1.2-2.5z" />
+  </svg>
+);
+
 export const ImportIcon = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M9 2.5v9" />

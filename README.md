@@ -15,10 +15,9 @@ API. Developed in stages; see `EDITOR_APP_PROMPT.md` for the process.
 
 ## Status
 
-Stage 5 (selection & manipulation) — select/move/resize/marquee/delete all
-work with undo. Draw with pen/rect/ellipse/line, then switch to Select (V):
-click or rubber-band to select, drag to move, handles to resize, Delete to
-remove, arrows to nudge.
+Stage 6 (primitives + colors) — pen, rect, ellipse, line, polygon, star,
+arrow, text; stroke/fill swatch panel (applies to selection, undoable);
+select/move/resize/marquee/delete; undo/redo keys.
 
 ## Develop
 

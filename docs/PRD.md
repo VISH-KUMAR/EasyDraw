@@ -75,7 +75,7 @@ Single local user. No accounts, no collaboration.
 - C3 Layers-lite panel (visibility toggles)
 - C4 Shape grouping
 - C5 Copy/paste/duplicate
-- C6 Color/style picker beyond default palette
+- C6 Color/style picker beyond default palette *(partially delivered in Stage 6: MS Paint-style popover palette — 20 colors, Outline/Fill targets; custom color input still open)*
 
 ### Won't have (explicit out of scope)
 

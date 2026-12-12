@@ -9,7 +9,8 @@
  * Notifications carry a `StoreEvent` kind so subscribers dirty only the
  * layers actually affected (docs/LLD.md §4).
  */
-import type { Doc, Id, Pt, Shape } from "./types";
+import type { Doc, Id, Pt, Shape, Style } from "./types";
+import { DEFAULT_STYLE } from "./types";
 import type { Command } from "./commands/command";
 import type { BBox } from "./geometry/bbox";
 import { ViewTransform } from "./render/viewTransform";
@@ -31,6 +32,9 @@ export interface Ephemeral {
 export class Store {
   readonly doc: Doc;
   readonly view = new ViewTransform();
+  /** Style applied to newly drawn shapes — the "current color" the toolbar
+   *  swatches edit. Also applied to the selection via commands (undoable). */
+  drawingStyle = { ...DEFAULT_STYLE };
   readonly ephemeral: Ephemeral = {
     previewShape: null,
     moveOffset: null,
@@ -121,5 +125,12 @@ export class Store {
   patchEphemeral(patch: Partial<Ephemeral>): void {
     Object.assign(this.ephemeral, patch);
     this.emit("overlay");
+  }
+
+  /** Update the "current drawing style" (no repaint needed — it only
+   *  affects future shapes; applying to a selection goes through a
+   *  command in Engine.setDrawingStyle). */
+  setDrawingStyle(patch: Partial<Style>): void {
+    this.drawingStyle = { ...this.drawingStyle, ...patch };
   }
 }

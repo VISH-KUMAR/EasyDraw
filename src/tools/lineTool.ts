@@ -7,6 +7,10 @@ import { DragShapeTool } from "./dragShapeTool";
 
 export class LineTool extends DragShapeTool {
   protected makeShape(start: Pt, cur: Pt): Shape {
-    return lineShape(start.x, start.y, cur.x, cur.y);
+    const ds = this.ctx.drawingStyle();
+    return lineShape(start.x, start.y, cur.x, cur.y, {
+      stroke: ds.stroke,
+      strokeWidth: ds.strokeWidth,
+    });
   }
 }

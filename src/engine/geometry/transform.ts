@@ -18,6 +18,8 @@ export function translateShape(s: Shape, dx: number, dy: number): Shape {
       return { ...s, x1: s.x1 + dx, y1: s.y1 + dy, x2: s.x2 + dx, y2: s.y2 + dy };
     case "path":
       return { ...s, points: s.points.map((p) => ({ x: p.x + dx, y: p.y + dy })) };
+    case "text":
+      return { ...s, x: s.x + dx, y: s.y + dy };
   }
 }
 
@@ -41,6 +43,17 @@ export function scaleShape(
       return { ...s, x1: fx(s.x1), y1: fy(s.y1), x2: fx(s.x2), y2: fy(s.y2) };
     case "path":
       return { ...s, points: s.points.map((p) => ({ x: fx(p.x), y: fy(p.y) })) };
+    case "text":
+      // Font size scales with the box — that's what a user expects when
+      // dragging a resize handle on text.
+      return {
+        ...s,
+        x: fx(s.x),
+        y: fy(s.y),
+        w: s.w * Math.abs(sx),
+        h: s.h * Math.abs(sy),
+        fontSize: s.fontSize * Math.abs(sy),
+      };
   }
 }
 

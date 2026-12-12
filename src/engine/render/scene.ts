@@ -54,12 +54,26 @@ export function drawScene(
     const bb = shapeBBox(shape);
     if (!bboxIntersects(bb, { ...visible, minX: visible.minX - pad, minY: visible.minY - pad, maxX: visible.maxX + pad, maxY: visible.maxY + pad })) continue;
 
-    const path = cache.get(shape);
     const st = shape.style;
-
     ctx.globalAlpha = st.opacity;
+
+    // Text bypasses the Path2D pipeline entirely.
+    if (shape.type === "text") {
+      ctx.font = `${shape.fontSize}px ${shape.fontFamily}`;
+      ctx.textBaseline = "top";
+      ctx.fillStyle = st.stroke;
+      ctx.fillText(shape.text, shape.x, shape.y);
+      continue;
+    }
+
+    const path = cache.get(shape);
     if (st.fill) {
       ctx.fillStyle = st.fill;
+      ctx.fill(path);
+    } else if (shape.type === "line" && shape.head === "arrow") {
+      // Arrowhead trick: the triangle subpath fills with the STROKE color;
+      // the open line subpath fills to zero area so nothing shows.
+      ctx.fillStyle = st.stroke;
       ctx.fill(path);
     }
     if (st.strokeWidth > 0) {

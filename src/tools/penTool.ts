@@ -19,8 +19,6 @@ import type { EnginePointerEvent, Tool, ToolContext } from "./types";
 const MIN_SAMPLE_PX = 2; // decimation: ignore moves smaller than this
 const SIMPLIFY_EPS_PX = 1; // DP tolerance, screen px → world units
 
-const PEN_STYLE = { stroke: "#1a1a1a", strokeWidth: 2.5, fill: null };
-
 export class PenTool implements Tool {
   private points: Pt[] | null = null;
   private minDistWorld = 0;
@@ -51,7 +49,13 @@ export class PenTool implements Tool {
     const eps = this.ctx.pxToWorld(SIMPLIFY_EPS_PX);
     const simplified = simplifyDouglasPeucker(this.points, eps);
     if (simplified.length >= 2) {
-      this.ctx.commitShape(pathShape(simplified, false, PEN_STYLE));
+      const ds = this.ctx.drawingStyle();
+      this.ctx.commitShape(
+        pathShape(simplified, false, {
+          stroke: ds.stroke,
+          strokeWidth: ds.strokeWidth,
+        }),
+      );
     }
     this.reset();
   }
@@ -61,7 +65,11 @@ export class PenTool implements Tool {
   }
 
   private preview(): Shape {
-    return pathShape(this.points ?? [], false, PEN_STYLE);
+    const ds = this.ctx.drawingStyle();
+    return pathShape(this.points ?? [], false, {
+      stroke: ds.stroke,
+      strokeWidth: ds.strokeWidth,
+    });
   }
 
   private reset(): void {

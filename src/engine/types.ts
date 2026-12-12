@@ -15,6 +15,9 @@ export type ToolId =
   | "rect"
   | "ellipse"
   | "line"
+  | "polygon"
+  | "star"
+  | "arrow"
   | "text";
 
 /** A point in *world* units — the coordinate space the document lives in.
@@ -87,7 +90,22 @@ export interface PathShape extends ShapeBase {
   closed: boolean;
 }
 
-export type Shape = RectShape | EllipseShape | LineShape | PathShape;
+/** Text is special: it has no Path2D representation — the renderer draws
+ *  it with `fillText` and hit testing uses the stored measured box. `w`/`h`
+ *  are measured at commit time and serialized with the shape so bboxes
+ *  stay exact without needing a canvas context. */
+export interface TextShape extends ShapeBase {
+  type: "text";
+  x: number;
+  y: number; // top-left origin (textBaseline = "top")
+  text: string;
+  w: number;
+  h: number;
+  fontSize: number;   // world units — scales with zoom like shapes
+  fontFamily: string;
+}
+
+export type Shape = RectShape | EllipseShape | LineShape | PathShape | TextShape;
 
 // ---------------------------------------------------------------------------
 // Doc — the single source of truth (docs/LLD.md §2)

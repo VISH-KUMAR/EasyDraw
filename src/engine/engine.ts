@@ -11,11 +11,12 @@
  *   → active tool's state machine
  *   → ephemeral preview (overlay) OR one command on commit (scene)
  */
-import type { ToolId } from "./types";
+import type { Pt, ToolId, Style } from "./types";
 import { Store } from "./store";
 import { AddShapeCommand } from "./commands/addShape";
 import { DeleteShapesCommand } from "./commands/deleteShapes";
 import { MoveShapesCommand, snapshotShapes } from "./commands/moveShapes";
+import { UpdateShapesCommand } from "./commands/updateShapes";
 import { createDoc } from "./model/shapes";
 import { PathCache } from "./model/pathCache";
 import { createHitTester, HIT_TOL_PX } from "./hit/hitTest";
@@ -70,6 +71,9 @@ export class Engine {
       setCursor: (c) => {
         this.scene.style.cursor = c;
       },
+      drawingStyle: () => ({ ...this.store.drawingStyle }),
+      openTextEditor: (world, fontSize, onDone) =>
+        this.openTextEditor(world, fontSize, onDone),
     };
     this.router = new ToolRouter(toolCtx);
 
@@ -106,6 +110,7 @@ export class Engine {
     scene.addEventListener("pointermove", this.onPointerMove);
     scene.addEventListener("pointerup", this.onPointerUp);
     scene.addEventListener("pointercancel", this.onPointerCancel);
+    scene.addEventListener("dblclick", this.onDoubleClick);
     scene.addEventListener("wheel", this.onWheel, { passive: false });
     window.addEventListener("keydown", this.onKeyDown);
 
@@ -148,14 +153,16 @@ export class Engine {
 
   // -- pointer pipeline -----------------------------------------------------
 
-  /** Normalize a DOM PointerEvent into the tool-facing event. The single
-   *  conversion point for clientX → screen → world (docs/LLD.md §3). */
-  private toEngineEvent(e: PointerEvent): EnginePointerEvent {
+  /** Normalize a DOM PointerEvent (or MouseEvent for dblclick) into the
+   *  tool-facing event. The single conversion point for clientX → screen
+   *  → world (docs/LLD.md §3). */
+  private toEngineEvent(e: PointerEvent | MouseEvent): EnginePointerEvent {
     const rect = this.scene.getBoundingClientRect();
     const screen = { x: e.clientX - rect.left, y: e.clientY - rect.top };
     // getCoalescedEvents: the OS batches fast pointer moves; the pen wants
     // every sample or fast strokes become polygons instead of curves.
-    const raw = e.getCoalescedEvents?.() ?? [e];
+    const raw =
+      "getCoalescedEvents" in e ? (e.getCoalescedEvents() ?? [e]) : [e];
     const samples = (raw.length > 0 ? raw : [e]).map((ev) =>
       this.store.view.screenToWorld({
         x: ev.clientX - rect.left,
@@ -169,7 +176,7 @@ export class Engine {
       button: e.button,
       shiftKey: e.shiftKey,
       altKey: e.altKey,
-      pointerId: e.pointerId,
+      pointerId: "pointerId" in e ? e.pointerId : 0,
     };
   }
 
@@ -199,10 +206,22 @@ export class Engine {
     this.router.cancel();
   };
 
+  private onDoubleClick = (e: MouseEvent): void => {
+    this.router.onDoubleClick(this.toEngineEvent(e));
+  };
+
   // -- keys / wheel ---------------------------------------------------------
 
   private onKeyDown = (e: KeyboardEvent): void => {
-    if (e.target instanceof HTMLInputElement) return;
+    // Don't hijack typing in the doc-name input or the text tool's editor.
+    if (
+      e.target instanceof HTMLInputElement ||
+      e.target instanceof HTMLTextAreaElement
+    )
+      return;
+
+    // Tools get first shot at keys (polygon commits on Enter, etc.).
+    this.router.onKeyDown(e);
 
     // Undo/redo — full UX (buttons, coalescing) lands in Stage 7.
     const mod = e.metaKey || e.ctrlKey;
@@ -286,14 +305,87 @@ export class Engine {
     this.store.updateView((v) => v.zoomAt(p, v.scale * factor));
   };
 
+  // -- drawing style --------------------------------------------------------
+
+  /** Toolbar color changes: set the style for future shapes; if a
+   *  selection exists, ALSO apply it to those shapes via a command
+   *  (undoable). Matches the Figma-ish mental model. */
+  setDrawingStyle(patch: Partial<Style>): void {
+    this.store.setDrawingStyle(patch);
+    const doc = this.store.doc;
+    if (doc.selection.size > 0) {
+      const before = snapshotShapes(doc, doc.selection);
+      const after = new Map(before);
+      for (const [id, s] of before) {
+        after.set(id, { ...s, style: { ...s.style, ...patch } });
+      }
+      this.store.dispatch(new UpdateShapesCommand("Change style", before, after));
+    }
+  }
+
+  // -- text editing (DOM overlay) -------------------------------------------
+
+  private textEditorEl: HTMLTextAreaElement | null = null;
+
+  /** Mount a textarea over the canvas at a world point; calls onDone once
+   *  with the text or null (cancel). Enter commits, Escape cancels, blur
+   *  commits — standard editor feel. Only one editor at a time. */
+  private openTextEditor(
+    world: Pt,
+    fontSize: number,
+    onDone: (text: string | null) => void,
+  ): void {
+    this.closeTextEditor(null);
+    const host = this.scene.parentElement;
+    if (!host) return;
+    const pos = this.store.view.worldToScreen(world);
+    const cssFontSize = fontSize * this.store.view.scale;
+
+    const ta = document.createElement("textarea");
+    ta.className = "text-editor";
+    ta.rows = 1;
+    ta.style.left = `${pos.x}px`;
+    ta.style.top = `${pos.y}px`;
+    ta.style.font = `${cssFontSize}px sans-serif`;
+    host.appendChild(ta);
+    this.textEditorEl = ta;
+    ta.focus();
+
+    let done = false;
+    const finish = (text: string | null) => {
+      if (done) return;
+      done = true;
+      this.closeTextEditor(null);
+      onDone(text);
+    };
+    ta.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" && !ev.shiftKey) {
+        ev.preventDefault();
+        finish(ta.value);
+      } else if (ev.key === "Escape") {
+        finish(null);
+      }
+      ev.stopPropagation();
+    });
+    ta.addEventListener("blur", () => finish(ta.value));
+  }
+
+  private closeTextEditor(result: string | null): void {
+    void result;
+    this.textEditorEl?.remove();
+    this.textEditorEl = null;
+  }
+
   destroy(): void {
     this.unsubStore();
     this.scene.removeEventListener("pointerdown", this.onPointerDown);
     this.scene.removeEventListener("pointermove", this.onPointerMove);
     this.scene.removeEventListener("pointerup", this.onPointerUp);
     this.scene.removeEventListener("pointercancel", this.onPointerCancel);
+    this.scene.removeEventListener("dblclick", this.onDoubleClick);
     this.scene.removeEventListener("wheel", this.onWheel);
     window.removeEventListener("keydown", this.onKeyDown);
+    this.closeTextEditor(null);
     this.loop.stop();
   }
 }

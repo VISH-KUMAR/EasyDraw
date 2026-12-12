@@ -4,6 +4,8 @@ import { Engine } from "../engine/engine";
 
 interface Props {
   activeTool: ToolId;
+  strokeColor: string;
+  fillColor: string | null;
 }
 
 /**
@@ -15,7 +17,11 @@ interface Props {
  * listeners, and all painting. `clientX` math appears only inside engine
  * event handlers — never here beyond handing the raw event over.
  */
-export default function EditorCanvas({ activeTool }: Props) {
+export default function EditorCanvas({
+  activeTool,
+  strokeColor,
+  fillColor,
+}: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
@@ -48,6 +54,14 @@ export default function EditorCanvas({ activeTool }: Props) {
   useEffect(() => {
     engineRef.current?.setTool(activeTool);
   }, [activeTool]);
+
+  // Color changes: new drawing style + applied to selection if one exists.
+  useEffect(() => {
+    engineRef.current?.setDrawingStyle({
+      stroke: strokeColor,
+      fill: fillColor,
+    });
+  }, [strokeColor, fillColor]);
 
   return (
     <div ref={hostRef} className="canvas-host" data-tool={activeTool}>

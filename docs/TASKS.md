@@ -57,13 +57,14 @@ Ticked = implemented & verified. Legend: `[x]` done · `[~]` in progress · `[ ]
 - [x] Arrow keys nudge selection (commands merge into one undo step); Escape cancels + clears
 - [x] Verify: select/move/resize/multi-select/marquee/delete feel right
 
-## Stage 6 — More primitives
+## Stage 6 — More primitives + colors
 
-- [ ] Polygon tool (click vertices, double-click/Enter closes)
-- [ ] Star generator
-- [ ] Arrow (line + head)
-- [ ] Text tool (DOM overlay input → canvas text on commit)
-- [ ] Verify: each draws/selects/moves/resizes
+- [x] Polygon tool (click vertices, double-click/Enter closes, vertex dedup)
+- [x] Star generator (drag = radius + rotation; closed PathShape)
+- [x] Arrow (line + head; head fills via stroke-color subpath trick)
+- [x] Text tool (DOM textarea overlay → `TextShape` with measured w/h; renders via fillText; bbox hit test)
+- [x] Color system: `store.drawingStyle` + stroke/fill swatches; applies to selection via `UpdateShapesCommand` (undoable)
+- [x] Verify: each draws/selects/moves/resizes (live-tested in browser)
 
 ## Stage 7 — Undo/redo
 

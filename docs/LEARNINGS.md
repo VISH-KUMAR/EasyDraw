@@ -221,3 +221,45 @@ space separation for chrome vs content; why z-order needs an explicit
 
 **Open questions:** nudge merge window (800ms) is a magic number — may
 tune when real usage lands; rotate still unscoped (could-have).
+
+---
+
+## Stage 6 — More primitives + colors (2026-12-12)
+
+**Built:** polygon (click vertices, Enter/dblclick closes, dedup), star
+generator (drag = radius+rotation), arrow (`LineShape.head = "arrow"`),
+text tool (DOM textarea overlay → `TextShape` w/ measured w/h), and the
+color system — `drawingStyle` + MS Paint-style color picker (one button
+with overlapping Color1/Color2 squares → popover palette, Outline/Fill
+target toggle) + selection restyle via `UpdateShapesCommand`. New
+optional tool hooks: `onDoubleClick`, `onKeyDown`.
+
+**Decisions:**
+- **Text shape stores measured w/h** — `shapeBBox`, hit-test, culling and
+  serialization treat text as rect-ish; no Path2D needed and no context
+  dependency in geometry code. Font scales on resize (`fontSize · |sy|`).
+- **Arrowhead as same-path subpath + fill-with-stroke**: the line's open
+  subpath fills to zero area (invisible), the triangle fills — one Path2D
+  serves both stroke and fill, no split-path machinery.
+- **DOM textarea for text input** — real IME/selection/clipboard for free;
+  sized in screen px (`fontSize·scale`) so it matches the world-size text.
+- **drawingStyle lives in the store, colors in React state**: React mirrors
+  "what's picked"; the engine decides apply-to-selection vs next-shape.
+- **Guard window keydown for textarea too** — typing "e" into the text
+  editor must not hit tool shortcuts. (Caught while wiring Enter-commit.)
+
+**Bugs/lessons:**
+- Tool-switch race in tests: React's `useEffect` defers `setTool` — any
+  automation must await after clicking tool buttons. (Not an app bug, but
+  explains flaky-feeling manual testing too.)
+- Star/arrow/polygon verified via `__engine` debug handle + synthetic
+  events — dispatching pointer events is a decent smoke test, keep it.
+
+**Interview concepts:** why DOM overlay for text (capability vs painting);
+Path2D subpath fill trick; measured-vs-approximate metrics trade-off;
+command-based style mutation (everything undoable); FSM with multi-event
+commit triggers (click vs dblclick vs Enter).
+
+**Open questions:** double-click text *editing* still lands Stage 8; no
+font-family picker yet (sans-serif only); swatch set is fixed — custom
+color input is a could-have.

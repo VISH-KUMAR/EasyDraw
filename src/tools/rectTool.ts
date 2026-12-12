@@ -9,6 +9,11 @@ import { DragShapeTool } from "./dragShapeTool";
 
 export class RectTool extends DragShapeTool {
   protected makeShape(start: Pt, cur: Pt): Shape {
-    return rectShape(start.x, start.y, cur.x - start.x, cur.y - start.y);
+    const ds = this.ctx.drawingStyle();
+    return rectShape(start.x, start.y, cur.x - start.x, cur.y - start.y, {
+      stroke: ds.stroke,
+      strokeWidth: ds.strokeWidth,
+      fill: ds.fill,
+    });
   }
 }
