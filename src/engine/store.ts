@@ -9,8 +9,9 @@
  * Notifications carry a `StoreEvent` kind so subscribers dirty only the
  * layers actually affected (docs/LLD.md §4).
  */
-import type { Doc, Shape } from "./types";
+import type { Doc, Id, Pt, Shape } from "./types";
 import type { Command } from "./commands/command";
+import type { BBox } from "./geometry/bbox";
 import { ViewTransform } from "./render/viewTransform";
 
 export type StoreEvent = "doc" | "view" | "overlay" | "selection";
@@ -19,13 +20,22 @@ export type Listener = (e: StoreEvent) => void;
 /** Transient state for in-progress gestures — lives outside the document,
  *  is never serialized, and only ever repaints the overlay. */
 export interface Ephemeral {
+  /** Single-shape drag preview (rect/ellipse/line/pen draw, resize ghost). */
   previewShape: Shape | null;
+  /** World-space delta while dragging a selection — overlay draws ghosts. */
+  moveOffset: Pt | null;
+  /** Rubber-band marquee: world rect + live candidate set. */
+  marquee: { rect: BBox; candidateIds: Set<Id> } | null;
 }
 
 export class Store {
   readonly doc: Doc;
   readonly view = new ViewTransform();
-  readonly ephemeral: Ephemeral = { previewShape: null };
+  readonly ephemeral: Ephemeral = {
+    previewShape: null,
+    moveOffset: null,
+    marquee: null,
+  };
 
   private readonly listeners = new Set<Listener>();
   private readonly undoStack: Command[] = [];
@@ -47,10 +57,15 @@ export class Store {
   // -- commands ------------------------------------------------------------
 
   /** The one and only way document mutations happen (docs/LLD.md §7):
-   *  run the command, push it on the undo stack, kill the redo branch. */
+   *  run the command, push it on the undo stack, kill the redo branch.
+   *  `merge()` lets consecutive ops (e.g. arrow-key nudges) collapse into
+   *  one undo step. */
   dispatch(cmd: Command): void {
     cmd.do(this.doc);
-    this.undoStack.push(cmd);
+    const top = this.undoStack[this.undoStack.length - 1];
+    const merged = top ? cmd.merge?.(top) : null;
+    if (merged) this.undoStack[this.undoStack.length - 1] = merged;
+    else this.undoStack.push(cmd);
     this.redoStack.length = 0;
     this.emit("doc");
   }
@@ -98,7 +113,13 @@ export class Store {
   /** Set/replace the gesture preview shape (or null to clear). Overlay
    *  only — the scene bitmap is untouched until the command commits. */
   setPreview(shape: Shape | null): void {
-    this.ephemeral.previewShape = shape;
+    this.patchEphemeral({ previewShape: shape });
+  }
+
+  /** Merge partial ephemeral state — gestures update their slice without
+   *  knowing about each other. Overlay-only repaint. */
+  patchEphemeral(patch: Partial<Ephemeral>): void {
+    Object.assign(this.ephemeral, patch);
     this.emit("overlay");
   }
 }

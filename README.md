@@ -15,9 +15,10 @@ API. Developed in stages; see `EDITOR_APP_PROMPT.md` for the process.
 
 ## Status
 
-Stage 4 (drawing tools) — pen/rect/ellipse/line tools work: drag-previews
-on overlay, commits via commands. Cmd/Ctrl+Z already undoes. Select/text
-are stubs until Stages 5–6.
+Stage 5 (selection & manipulation) — select/move/resize/marquee/delete all
+work with undo. Draw with pen/rect/ellipse/line, then switch to Select (V):
+click or rubber-band to select, drag to move, handles to resize, Delete to
+remove, arrows to nudge.
 
 ## Develop
 

@@ -4,10 +4,13 @@
  * Tools implement a small state machine (`idle → pressed → dragging →
  * commit`). They receive *normalized* pointer events — `clientX` has already
  * been converted to screen and world coordinates by the engine boundary.
- * Tools never touch the scene canvas during a gesture: they update the
- * ephemeral preview (overlay) and dispatch ONE command on commit.
+ * Tools never touch the scene canvas during a gesture: they update
+ * ephemeral state (overlay) and dispatch ONE command on commit.
  */
-import type { Pt, Shape } from "../engine/types";
+import type { Command } from "../engine/commands/command";
+import type { Id, Pt, Shape, Doc } from "../engine/types";
+import type { Ephemeral } from "../engine/store";
+import type { ViewTransform } from "../engine/render/viewTransform";
 
 export interface EnginePointerEvent {
   /** Position in world units (post-view-transform). */
@@ -24,15 +27,31 @@ export interface EnginePointerEvent {
   pointerId: number;
 }
 
-/** Services the engine hands to tools. Deliberately narrow — tools can't
- *  reach the doc, the history, or React; they can only preview and commit. */
+/** Services the engine hands to tools. Read access to doc/view is direct
+ *  (tools must read geometry); *writes* go only through the methods — tools
+ *  can't mutate the document except via commands. */
 export interface ToolContext {
+  /** Read-only access to the document (hit testing, selection reads). */
+  readonly doc: Doc;
+  /** Read-only access to the view transform (space conversions). */
+  readonly view: ViewTransform;
+
   /** Commit a finished shape via command (one undo step). */
   commitShape(shape: Shape): void;
+  /** Dispatch any command — move/resize/delete commit paths. */
+  dispatch(cmd: Command): void;
+  /** Selection is session state, not a command (docs/LLD.md §7). */
+  setSelection(ids: Iterable<Id>): void;
   /** Set the gesture preview shape (null clears). Overlay-only. */
   setPreview(shape: Shape | null): void;
+  /** Merge ephemeral gesture state (moveOffset, marquee). Overlay-only. */
+  patchEphemeral(patch: Partial<Ephemeral>): void;
+  /** Topmost shape under a world point, or null (bbox → Path2D test). */
+  hitTest(world: Pt): Id | null;
   /** Convert screen px → world units (for zoom-stable thresholds). */
   pxToWorld(px: number): number;
+  /** Set the canvas CSS cursor (select tool uses it for handles/hover). */
+  setCursor(cursor: string): void;
 }
 
 export interface Tool {

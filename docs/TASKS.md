@@ -48,13 +48,14 @@ Ticked = implemented & verified. Legend: `[x]` done · `[~]` in progress · `[ ]
 
 ## Stage 5 — Selection & manipulation
 
-- [ ] Click-select: hit-test (bbox → `isPointInPath/Stroke`, topmost-first)
-- [ ] Shift-click multi-select
-- [ ] Drag-move: world-space grab offset + threshold; overlay ghost preview
-- [ ] Marquee: direction-dependent (L→R contained, R→L intersecting)
-- [ ] 8 resize handles: screen-size, per-handle cursors, anchored resize
-- [ ] Delete key removes selection
-- [ ] Verify: select/move/resize/multi-select/marquee/delete feel right
+- [x] Click-select: hit-test (bbox → `isPointInPath/Stroke` via PathCache, topmost-first, 6px tolerance)
+- [x] Shift-click multi-select (toggle on click)
+- [x] Drag-move: world-space grab offset + threshold; overlay ghost preview
+- [x] Marquee: direction-dependent (L→R contained, R→L intersecting) + candidate highlight
+- [x] 8 resize handles: screen-size, per-handle cursors, opposite-corner/edge anchored, mirror allowed
+- [x] Delete/Backspace removes selection (undoable, preserves z-indices on undo)
+- [x] Arrow keys nudge selection (commands merge into one undo step); Escape cancels + clears
+- [x] Verify: select/move/resize/multi-select/marquee/delete feel right
 
 ## Stage 6 — More primitives
 

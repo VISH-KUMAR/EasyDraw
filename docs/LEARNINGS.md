@@ -163,3 +163,49 @@ real code); narrow capability interfaces (ToolContext).
 
 **Open questions:** arrow-key conflict still pending (pan placeholder vs
 nudge) — resolves when select tool lands.
+
+---
+
+## Stage 5 — Selection & manipulation (2026-12-12)
+
+**Built:** `hitTest` (bbox → `isPointInPath`/`isPointInStroke` on a scratch
+ctx, topmost-first, 6px tolerance); `translateShape`/`scaleShape` (replace-
+object transforms); `MoveShapesCommand` (mergeable), `UpdateShapesCommand`
+(resize), `DeleteShapesCommand` (z-index-preserving undo); the full
+`SelectTool` FSM — click/shift select, drag-move ghosts, direction-
+dependent marquee, 8-handle anchored resize, hover cursors; arrow-key
+nudge with command merging.
+
+**Decisions:**
+- **Replace-object mutations**: commands store before/after shape objects
+  and swap them in `doc.shapes`. The PathCache keys on object identity, so
+  invalidation is automatic — no `invalidate()` calls to forget.
+- **Ghost-preview move** (overlay draws shapes at transient offset, scene
+  untouched) — scene repaints stay zero during drags. Original + ghost
+  visible simultaneously; reads as "where it lands".
+- **Handles & hit regions in screen space**; resize math in world space.
+  Handles checked *before* shape hit-test (chrome beats content).
+- **Mirroring allowed on resize** — dragging past the anchor flips the
+  shape (signed scale factors; ellipse radii take `abs`).
+- **Marquee direction compares screen-x**, not world — feels right even
+  while panning mid-gesture.
+- **Delete undo preserves z-indices**: `DeleteShapesCommand` records
+  `order` indices and splices them back — naive append would promote
+  restored shapes to the front.
+- **Nudge coalescing**: `MoveShapesCommand.merge` combines same-id-set
+  moves within 800ms → arrow bursts = one undo step.
+
+**Bugs/lessons:**
+- `isPointInStroke` needs `lineWidth` set on the *scratch* context —
+  tolerance floor `max(strokeWidth, tol*2)` keeps 1px lines clickable.
+- Reordering pointerdown checks matters: handle → shape → empty. Testing
+  shape first would steal resizes near edges.
+
+**Interview concepts:** discriminated-union state machines (tagged state
+objects > boolean soup); hit-testing strategy (broad-phase bbox +
+narrow-phase vector test); command merge/coalescing design; coordinate-
+space separation for chrome vs content; why z-order needs an explicit
+`order` array not Map insertion order assumptions.
+
+**Open questions:** nudge merge window (800ms) is a magic number — may
+tune when real usage lands; rotate still unscoped (could-have).

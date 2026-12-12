@@ -14,8 +14,11 @@
 import type { ToolId } from "./types";
 import { Store } from "./store";
 import { AddShapeCommand } from "./commands/addShape";
+import { DeleteShapesCommand } from "./commands/deleteShapes";
+import { MoveShapesCommand, snapshotShapes } from "./commands/moveShapes";
 import { createDoc } from "./model/shapes";
 import { PathCache } from "./model/pathCache";
+import { createHitTester, HIT_TOL_PX } from "./hit/hitTest";
 import { RenderLoop } from "./render/renderLoop";
 import { drawScene } from "./render/scene";
 import { drawOverlay } from "./render/overlay";
@@ -51,11 +54,22 @@ export class Engine {
     this.store = new Store(createDoc("Untitled"));
 
     // The narrow seam tools are allowed to touch (docs/LLD.md §5):
-    // preview (overlay-only) and commit (one command). Nothing else.
+    // direct read of doc/view, writes only via dispatch/ephemeral/selection.
+    const hitTest = createHitTester(this.pathCache);
     const toolCtx: ToolContext = {
+      doc: this.store.doc,
+      view: this.store.view,
       commitShape: (shape) => this.store.dispatch(new AddShapeCommand(shape)),
+      dispatch: (cmd) => this.store.dispatch(cmd),
+      setSelection: (ids) => this.store.setSelection(ids),
       setPreview: (shape) => this.store.setPreview(shape),
+      patchEphemeral: (patch) => this.store.patchEphemeral(patch),
+      hitTest: (world) =>
+        hitTest(this.store.doc, world, HIT_TOL_PX / this.store.view.scale),
       pxToWorld: (px) => px / this.store.view.scale,
+      setCursor: (c) => {
+        this.scene.style.cursor = c;
+      },
     };
     this.router = new ToolRouter(toolCtx);
 
@@ -187,24 +201,47 @@ export class Engine {
 
     if (e.key === "Escape") {
       this.router.cancel();
+      // Not in a gesture? Escape also clears the selection (autodraw-style).
+      if (this.store.doc.selection.size > 0) this.store.setSelection([]);
+      return;
+    }
+
+    if (e.key === "Delete" || e.key === "Backspace") {
+      const sel = this.store.doc.selection;
+      if (sel.size > 0) {
+        this.store.dispatch(new DeleteShapesCommand(this.store.doc, sel));
+        e.preventDefault();
+      }
+      return;
+    }
+
+    // Arrow keys: nudge the selection (commands merge → one undo step per
+    // burst); pan only when nothing is selected (placeholder until Stage 8).
+    const doc = this.store.doc;
+    const nudge = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[
+      e.key
+    ];
+    if (nudge) {
+      if (doc.selection.size > 0) {
+        const step = 1 / this.store.view.scale; // 1 screen px, world units
+        this.store.dispatch(
+          new MoveShapesCommand(
+            [...doc.selection],
+            nudge[0]! * step,
+            nudge[1]! * step,
+            snapshotShapes(doc, doc.selection),
+          ),
+        );
+      } else {
+        this.store.updateView((v) => v.panBy(-nudge[0]! * PAN_STEP, -nudge[1]! * PAN_STEP));
+      }
+      e.preventDefault();
       return;
     }
 
     const { view } = this.store;
     const center = { x: this.cssW / 2, y: this.cssH / 2 };
     switch (e.key) {
-      case "ArrowLeft":
-        this.store.updateView((v) => v.panBy(PAN_STEP, 0));
-        break;
-      case "ArrowRight":
-        this.store.updateView((v) => v.panBy(-PAN_STEP, 0));
-        break;
-      case "ArrowUp":
-        this.store.updateView((v) => v.panBy(0, PAN_STEP));
-        break;
-      case "ArrowDown":
-        this.store.updateView((v) => v.panBy(0, -PAN_STEP));
-        break;
       case "+":
       case "=":
         this.store.updateView((v) => v.zoomAt(center, view.scale * ZOOM_STEP));
