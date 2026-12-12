@@ -20,11 +20,13 @@ import { UpdateShapesCommand } from "./commands/updateShapes";
 import { createDoc } from "./model/shapes";
 import { PathCache } from "./model/pathCache";
 import { ImageCache } from "./model/imageCache";
+import { buildSeedShapes } from "./seedDoc";
 import { fileToShapes } from "./import/importFiles";
 import { AddShapesCommand } from "./commands/addShapes";
 import { createHitTester, HIT_TOL_PX } from "./hit/hitTest";
 import { RenderLoop } from "./render/renderLoop";
-import { drawScene } from "./render/scene";
+import { drawScene, scenePerf } from "./render/scene";
+import { CullIndex } from "./render/cullIndex";
 import { drawOverlay } from "./render/overlay";
 import { unionBBox } from "./geometry/transform";
 import { MIN_SCALE, MAX_SCALE } from "./render/viewTransform";
@@ -40,6 +42,7 @@ export class Engine {
   private readonly router: ToolRouter;
   private readonly pathCache = new PathCache();
   private readonly imageCache: ImageCache;
+  private readonly cullIndex = new CullIndex();
   private readonly sceneCtx: CanvasRenderingContext2D;
   private readonly overlayCtx: CanvasRenderingContext2D;
   private readonly unsubStore: () => void;
@@ -56,7 +59,9 @@ export class Engine {
     private readonly scene: HTMLCanvasElement,
     private readonly overlay: HTMLCanvasElement,
   ) {
-    const sctx = scene.getContext("2d");
+    // alpha:false → the scene canvas is opaque (we fill it every frame);
+    // the compositor skips alpha-blending the whole layer — free win.
+    const sctx = scene.getContext("2d", { alpha: false });
     const octx = overlay.getContext("2d");
     if (!sctx || !octx) throw new Error("2d context unavailable");
     this.sceneCtx = sctx;
@@ -99,6 +104,7 @@ export class Engine {
           this.store.view,
           this.pathCache,
           this.imageCache,
+          this.cullIndex,
           this.cssW,
           this.cssH,
           this.dpr,
@@ -118,6 +124,7 @@ export class Engine {
 
     // Dirty only what the event kind can affect (docs/LLD.md §4).
     this.unsubStore = this.store.subscribe((kind) => {
+      if (kind === "doc") this.cullIndex.invalidate();
       if (kind === "doc" || kind === "view") this.loop.markSceneDirty();
       this.loop.markOverlayDirty();
     });
@@ -228,6 +235,23 @@ export class Engine {
 
   setGridEnabled(on: boolean): void {
     this.store.setGridEnabled(on);
+  }
+
+  // -- perf harness (Stage 10) ----------------------------------------------
+
+  /** Frame stats for the dev HUD (fps EMA + paint durations), plus the
+   *  scene pass split (cull vs draw vs drawn-count). */
+  get stats() {
+    return { ...this.loop.getStats(), ...scenePerf };
+  }
+
+  get shapeCount(): number {
+    return this.store.doc.order.length;
+  }
+
+  /** `__engine.debugSeed(10000)` — fill the doc with N stress shapes. */
+  debugSeed(count: number): void {
+    this.store.debugSeed(buildSeedShapes(count));
   }
 
   /** World-point snap — rounds to grid multiples when the grid is on.

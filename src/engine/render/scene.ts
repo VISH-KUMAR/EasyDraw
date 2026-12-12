@@ -5,14 +5,18 @@
  * the PathCache is passed in. Called only when `sceneDirty` is set
  * (docs/LLD.md §4).
  */
-import type { Doc } from "../types";
+import type { Doc, Shape } from "../types";
 import type { ViewTransform } from "./viewTransform";
 import type { PathCache } from "../model/pathCache";
 import type { ImageCache } from "../model/imageCache";
-import { shapeBBox } from "../model/shapes";
-import { bboxIntersects } from "../geometry/bbox";
+import type { CullIndex } from "./cullIndex";
 import type { BBox } from "../geometry/bbox";
 import { drawGrid } from "./grid";
+
+/** Last-frame breakdown for the perf HUD (Stage 10): how much of the
+ *  scene paint was the O(n) cull scan vs actual draw calls, and how many
+ *  shapes were drawn. */
+export const scenePerf = { cullMs: 0, drawMs: 0, drawn: 0 };
 
 /** World-space rect currently visible — used to cull offscreen shapes. */
 function visibleWorldRect(
@@ -31,6 +35,7 @@ export function drawScene(
   view: ViewTransform,
   cache: PathCache,
   imageCache: ImageCache,
+  cull: CullIndex,
   cssW: number,
   cssH: number,
   dpr: number,
@@ -51,16 +56,14 @@ export function drawScene(
 
   const visible = visibleWorldRect(view, cssW, cssH);
 
-  for (const id of doc.order) {
-    const shape = doc.shapes.get(id);
-    if (!shape) continue;
+  // Pass 1: cull — the flat CullIndex mirrors order×shapes and answers
+  // visibility over a Float64Array (rebuilt lazily on doc change). Split
+  // from pass 2 so scenePerf can attribute scan vs draw.
+  const c0 = performance.now();
+  const toDraw: Shape[] = cull.query(doc, visible);
+  const c1 = performance.now();
 
-    // Viewport culling (LLD §4): skip shapes entirely offscreen.
-    // Stroke width can poke past the bbox; inflate by it before testing.
-    const pad = shape.style.strokeWidth;
-    const bb = shapeBBox(shape);
-    if (!bboxIntersects(bb, { ...visible, minX: visible.minX - pad, minY: visible.minY - pad, maxX: visible.maxX + pad, maxY: visible.maxY + pad })) continue;
-
+  for (const shape of toDraw) {
     const st = shape.style;
     ctx.globalAlpha = st.opacity;
 
@@ -98,4 +101,7 @@ export function drawScene(
     }
   }
   ctx.globalAlpha = 1;
+  scenePerf.cullMs = c1 - c0;
+  scenePerf.drawMs = performance.now() - c1;
+  scenePerf.drawn = toDraw.length;
 }

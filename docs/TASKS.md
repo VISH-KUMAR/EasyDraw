@@ -93,9 +93,9 @@ Ticked = implemented & verified. Legend: `[x]` done · `[~]` in progress · `[ ]
 
 ## Stage 10 — Optimization pass
 
-- [ ] Measure: render time at 5k/10k/50k shapes + on-screen FPS meter
-- [ ] Apply where justified: viewport culling, offscreen grid, Path2D reuse, `willReadFrequently`, typed-array points, rbush index
-- [ ] Record before/after numbers; document what was NOT optimized
+- [x] Measure: render time at 5k/10k/50k shapes + on-screen FPS meter — `debugSeed(n)`, `scenePerf` split into cull/draw, dev HUD
+- [x] Apply where justified: flat `CullIndex` (Shape[] + Float64Array bounds, rebuilt on doc events) — 50k cull 25ms → 4.3ms; `shapeBBox` WeakMap memo kept (cheap); `willReadFrequently`/typed-array points/rbush evaluated and rejected — see LEARNINGS
+- [x] Record before/after numbers; document what was NOT optimized — LEARNINGS Stage 10 table + "NOT optimized" list
 
 ## Stage 11 — Persistence & export
 

@@ -146,4 +146,19 @@ export class Store {
   setDrawingStyle(patch: Partial<Style>): void {
     this.drawingStyle = { ...this.drawingStyle, ...patch };
   }
+
+  /** Dev/stress hook (Stage 10): replace the doc's contents IN PLACE —
+   *  the doc object identity must survive because tools captured the
+   *  reference at construction. Bypasses commands on purpose: this is a
+   *  perf harness, not a user action. */
+  debugSeed(shapes: Shape[]): void {
+    this.doc.shapes.clear();
+    this.doc.order.length = 0;
+    this.doc.selection.clear();
+    for (const s of shapes) {
+      this.doc.shapes.set(s.id, s);
+      this.doc.order.push(s.id);
+    }
+    this.emit("doc");
+  }
 }

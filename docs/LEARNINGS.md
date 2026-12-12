@@ -382,3 +382,61 @@ step" (composite command).
 **Open questions:** pasted-from-clipboard images (paste event) not yet;
 SVG `<use>`/symbols, CSS styles, text, gradients ignored (see
 docs/IMPORT.md); big-SVG perf (2000pt/subpath cap) unmeasured.
+
+## Stage 10 — Optimization pass
+
+**What was built:** `RenderLoop` instrumentation (fps EMA + scene/overlay
+paint ms), `store.debugSeed(n)` + `seedDoc.ts` (deterministic mulberry32,
+in-place doc mutation so tool references survive), dev-only FPS HUD, and
+`engine.stats` exposure. `drawScene` split into two passes (cull → draw)
+so `scenePerf` attributes cost.
+
+**Measured (Electron preview, pan loop, median of 8 frames):**
+
+| shapes | before | after CullIndex | cull | draw | drawn |
+|--------|--------|-----------------|------|------|-------|
+| 5k     | 1.7ms  | 0.7ms           | 0.4  | 0.1  | ~12   |
+| 10k    | 2.5ms  | 0.8ms           | 0.8  | 0    | ~0*   |
+| 50k    | 25.1ms | 4.3ms           | 4.3  | 0    | ~0*   |
+| 50k all-visible (zoomToFit) | — | ~180ms | 3.4** | ~46 | ~29k |
+
+*pans drifted the viewport off-content — the honest signal: cost is in
+the scan, not the paint. **per-frame after warm; first frame post-seed
+rebuilds (~29ms one-time).
+
+**Decisions:**
+- **Diagnose before optimizing.** First guess (memoize `shapeBBox` in a
+  WeakMap) changed *nothing* — 21.4ms → the two-pass split then showed
+  cull=25ms / draw=0ms. The cost was 50k×(`Map.get` + `WeakMap.get` +
+  per-shape object spread), ~0.5µs of hash lookups each. Kept the WeakMap
+  anyway (free, helps hit-test/marquee), but it wasn't the fix.
+- **Flat `CullIndex` over rbush.** Mirroring `order×shapes` into `Shape[]`
+  + `Float64Array` bounds (rebuilt lazily on `doc` events) turns the
+  per-frame scan into typed-array memory — 25ms → 4.3ms, inside the 16.6ms
+  budget. A tree index is O(log n) on paper but pays insert/remove churn
+  on every replace-object transform + a dependency for a case already
+  inside budget. Revisit past ~200k shapes.
+- **`willReadFrequently` NOT applied** — the canvases never call
+  `getImageData` (hit-test uses Path2D predicates on a 1×1 scratch ctx,
+  which doesn't benefit). Applying it anyway would have been cargo cult.
+- **NOT optimized (documented, per checklist):**
+  - *30k shapes simultaneously visible* (~46ms frame) — intrinsic Canvas2D
+    rasterization cost. Levers if ever needed: batch same-style opaque
+    shapes into one `Path2D` (exact for opaque styles — paint order among
+    identical colors is unobservable), subpixel-shape skipping at extreme
+    zoom-out, or a prerendered tile cache blitted on pan (invalidation
+    complexity is why it stayed out).
+  - *Typed-array point storage* — `points: number[]` inside shapes;
+    changing the model for ~ms gains at 50k paths wasn't justified.
+  - *Offscreen render* — grid already uses a cached tile; scene canvas
+    itself repaints into the same-sized buffer each dirty frame.
+
+**Interview concepts:** measure-then-optimize discipline (the WeakMap
+guess vs the two-pass attribution — classic); flat arrays beat hash maps
+in hot loops (data-oriented design); "invalidate lazily on event" as the
+whole cache-consistency strategy; knowing when O(n) beats O(log n)
+(constant factor + mutation churn dominate at n=50k).
+
+**Open questions:** does `fps` EMA mean anything in a throttled headless
+preview (reported 60-62fps while sceneMs was 180ms — the rAF clock lies
+under virtualization); tile-cache payoff at very large dense docs.

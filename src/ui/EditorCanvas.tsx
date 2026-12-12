@@ -108,6 +108,26 @@ export default function EditorCanvas({
           Fit
         </button>
       </div>
+      {import.meta.env.DEV && <PerfHud engineRef={engineRef} />}
     </div>
   );
+}
+
+/** Dev-only perf readout (Stage 10): fps + paint durations + shape count,
+ *  refreshed on a 500ms interval — NOT every frame (the meter itself must
+ *  not become the workload). */
+function PerfHud({ engineRef }: { engineRef: React.RefObject<Engine | null> }) {
+  const [line, setLine] = useState("");
+  useEffect(() => {
+    const id = setInterval(() => {
+      const e = engineRef.current;
+      if (!e) return;
+      const s = e.stats;
+      setLine(
+        `${Math.round(s.fps)}fps · scene ${s.sceneMs.toFixed(1)}ms · ${e.shapeCount.toLocaleString()} shapes`,
+      );
+    }, 500);
+    return () => clearInterval(id);
+  }, [engineRef]);
+  return <div className="perf-hud">{line}</div>;
 }

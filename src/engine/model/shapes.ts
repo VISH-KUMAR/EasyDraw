@@ -126,7 +126,22 @@ export function textShape(
 // Geometry: bbox per shape variant
 // ---------------------------------------------------------------------------
 
+/** Identity-keyed bbox memo (Stage 10): recomputing per-frame costs
+ *  ~20ms at 50k shapes — a path shape's bbox iterates all its points.
+ *  WeakMap is the right structure: transforms always REPLACE shape
+ *  objects (new identity → auto-invalidate) and evicted entries GC
+ *  themselves. Callers must never mutate the returned BBox. */
+const bboxCache = new WeakMap<Shape, BBox>();
+
 export function shapeBBox(shape: Shape): BBox {
+  const hit = bboxCache.get(shape);
+  if (hit) return hit;
+  const bb = computeShapeBBox(shape);
+  bboxCache.set(shape, bb);
+  return bb;
+}
+
+function computeShapeBBox(shape: Shape): BBox {
   switch (shape.type) {
     case "rect": {
       // w/h may be negative mid-drag; normalize here rather than
