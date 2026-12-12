@@ -1,0 +1,87 @@
+/**
+ * render/scene.ts — paints the document onto the scene canvas.
+ *
+ * Pure function of (doc, view, canvas size): no state, no side tables —
+ * the PathCache is passed in. Called only when `sceneDirty` is set
+ * (docs/LLD.md §4).
+ */
+import type { Doc } from "../types";
+import type { ViewTransform } from "./viewTransform";
+import type { PathCache } from "../model/pathCache";
+import { shapeBBox } from "../model/shapes";
+import { bboxIntersects } from "../geometry/bbox";
+import type { BBox } from "../geometry/bbox";
+
+/**
+ * Fold the view transform and devicePixelRatio into one ctx transform:
+ *   ctx-space = dpr · (world·s + t)
+ * All drawing below then happens in *world units* — stroke widths scale
+ * with zoom automatically.
+ */
+function applyViewTransform(
+  ctx: CanvasRenderingContext2D,
+  view: ViewTransform,
+  dpr: number,
+): void {
+  const s = view.scale * dpr;
+  ctx.setTransform(s, 0, 0, s, view.tx * dpr, view.ty * dpr);
+}
+
+/** World-space rect currently visible — used to cull offscreen shapes. */
+function visibleWorldRect(
+  view: ViewTransform,
+  cssW: number,
+  cssH: number,
+): BBox {
+  const tl = view.screenToWorld({ x: 0, y: 0 });
+  const br = view.screenToWorld({ x: cssW, y: cssH });
+  return { minX: tl.x, minY: tl.y, maxX: br.x, maxY: br.y };
+}
+
+export function drawScene(
+  ctx: CanvasRenderingContext2D,
+  doc: Doc,
+  view: ViewTransform,
+  cache: PathCache,
+  cssW: number,
+  cssH: number,
+  dpr: number,
+): void {
+  // Clear + background in *device* pixels — identity transform.
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+
+  applyViewTransform(ctx, view, dpr);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  const visible = visibleWorldRect(view, cssW, cssH);
+
+  for (const id of doc.order) {
+    const shape = doc.shapes.get(id);
+    if (!shape) continue;
+
+    // Viewport culling (LLD §4): skip shapes entirely offscreen.
+    // Stroke width can poke past the bbox; inflate by it before testing.
+    const pad = shape.style.strokeWidth;
+    const bb = shapeBBox(shape);
+    if (!bboxIntersects(bb, { ...visible, minX: visible.minX - pad, minY: visible.minY - pad, maxX: visible.maxX + pad, maxY: visible.maxY + pad })) continue;
+
+    const path = cache.get(shape);
+    const st = shape.style;
+
+    ctx.globalAlpha = st.opacity;
+    if (st.fill) {
+      ctx.fillStyle = st.fill;
+      ctx.fill(path);
+    }
+    if (st.strokeWidth > 0) {
+      ctx.strokeStyle = st.stroke;
+      ctx.lineWidth = st.strokeWidth;
+      ctx.stroke(path);
+    }
+  }
+  ctx.globalAlpha = 1;
+}

@@ -15,8 +15,9 @@ API. Developed in stages; see `EDITOR_APP_PROMPT.md` for the process.
 
 ## Status
 
-Stage 2 (scaffolding + base UI) — Vite + React + TS shell running;
-canvas mounts and resizes DPR-correctly. Engine lands in Stage 3.
+Stage 3 (core engine) — Doc model, store, view transform, rAF/dirty-flag
+render loop, path-cached scene renderer, overlay chrome. Demo shapes render;
+arrow keys pan, wheel zooms, `+`/`-`/`0` zoom keys work.
 
 ## Develop
 

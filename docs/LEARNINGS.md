@@ -82,3 +82,43 @@ box), ResizeObserver over window.resize, React↔imperative boundary
 (canvas owned by refs/effects, React only owns chrome state).
 
 **Open questions:** none new.
+
+---
+
+## Stage 3 — Core engine (2026-12-12)
+
+**Built:** `Doc` model + `Shape` discriminated union (rect/ellipse/line/path),
+`Store` with subscribe/notify, `ViewTransform` (pan, `zoomAt` with the
+`t' = p − w·s'` invariant), `RenderLoop` (rAF + per-layer dirty flags),
+`drawScene` with real bbox viewport culling, `drawOverlay` with screen-space
+selection chrome, `PathCache`, and a hardcoded `demoDoc`. Vitest coverage on
+the transform math and bbox ops.
+
+**Decisions:**
+- **Hand-rolled affine over DOMMatrix** (deviates from LLD §3): DOMMatrix
+  doesn't exist in Node, and keeping `engine/` DOM-free means the zoom
+  invariant is unit-testable — exactly the math most likely to silently
+  break. `ctx.setTransform(a,b,c,d,e,f)` takes the same six numbers anyway.
+- **PathCache keyed by shape *reference***: replacement-style updates
+  invalidate automatically; in-place mutation (Stage 7 commands) calls
+  `invalidate(id)` explicitly. Keeps `Shape` serializable.
+- **One `emit()` for everything** for now; doc/view/ephemeral notification
+  splitting deferred until profiling shows it matters.
+- **Selection chrome in screen space** (constant 1px dash at any zoom) while
+  shape strokes stay in world units (scale with zoom) — two spaces, two
+  different intents, both correct.
+
+**Bugs/lessons:**
+- npm 10.2.3's arborist crashes (`edgesOut` null) resolving vitest's peer
+  set; fixed by upgrading npm to 10.9.4. Also learned vitest 5 needs
+  Node ≥20.12 (`crypto.hash`) — pinned vitest 4.1.12 for Node 20.10.
+- React 19: no global JSX namespace (hit in Stage 2, worth repeating —
+  type icon components explicitly).
+
+**Interview concepts:** entity-store (`Map` + `order[]`) vs nested tree;
+affine transforms and the zoom-to-cursor derivation; dirty-flag scheduling
+vs immediate repaint; dependency direction (DOM-free engine = testable
+engine); cache invalidation by reference identity.
+
+**Open questions:** arrow keys currently pan (placeholder) — they become
+nudge in Stage 5; pan moves to space-drag/middle-button in Stage 8.

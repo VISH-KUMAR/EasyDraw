@@ -26,14 +26,15 @@ Ticked = implemented & verified. Legend: `[x]` done · `[~]` in progress · `[ ]
 
 ## Stage 3 — Core engine (no tools yet)
 
-- [ ] `Doc` model (`shapes` map + `order` + `selection`) + Shape discriminated union
-- [ ] In-memory store with subscribe/notify
-- [ ] `ViewTransform` {tx, ty, scale} + `screenToWorld`/`worldToScreen` (DOMMatrix)
-- [ ] Render loop: rAF + dirty flags; `drawScene` iterates `doc.order`
-- [ ] Overlay canvas wired (independent dirty flag)
-- [ ] Viewport culling stub
-- [ ] Path2D cache per shape
-- [ ] Verify: hardcoded demo shapes render; pan/zoom placeholder keys work
+- [x] `Doc` model (`shapes` map + `order` + `selection`) + Shape discriminated union
+- [x] In-memory store with subscribe/notify
+- [x] `ViewTransform` {tx, ty, scale} + `screenToWorld`/`worldToScreen` (hand-rolled affine — no DOMMatrix; keeps engine Node-testable)
+- [x] Render loop: rAF + dirty flags; `drawScene` iterates `doc.order`
+- [x] Overlay canvas wired (independent dirty flag; selection chrome demo)
+- [x] Viewport culling (real bbox test, not just a stub)
+- [x] Path2D cache per shape (identity-keyed, explicit invalidate for in-place mutation)
+- [x] Unit tests: zoom-to-cursor invariant, screen↔world roundtrip, bbox ops (8 tests)
+- [x] Verify: hardcoded demo shapes render; pan/zoom placeholder keys work
 
 ## Stage 4 — Drawing tools v1
 
