@@ -48,6 +48,14 @@ export class ViewTransform {
     this.scale = s2;
   }
 
+  /** Fold view + devicePixelRatio into a ctx transform:
+   *   ctx-space = dpr · (world·s + t)
+   *  After this, all drawing happens in world units. */
+  applyTo(ctx: CanvasRenderingContext2D, dpr: number): void {
+    const s = this.scale * dpr;
+    ctx.setTransform(s, 0, 0, s, this.tx * dpr, this.ty * dpr);
+  }
+
   reset(): void {
     this.tx = 0;
     this.ty = 0;

@@ -12,21 +12,6 @@ import { shapeBBox } from "../model/shapes";
 import { bboxIntersects } from "../geometry/bbox";
 import type { BBox } from "../geometry/bbox";
 
-/**
- * Fold the view transform and devicePixelRatio into one ctx transform:
- *   ctx-space = dpr · (world·s + t)
- * All drawing below then happens in *world units* — stroke widths scale
- * with zoom automatically.
- */
-function applyViewTransform(
-  ctx: CanvasRenderingContext2D,
-  view: ViewTransform,
-  dpr: number,
-): void {
-  const s = view.scale * dpr;
-  ctx.setTransform(s, 0, 0, s, view.tx * dpr, view.ty * dpr);
-}
-
 /** World-space rect currently visible — used to cull offscreen shapes. */
 function visibleWorldRect(
   view: ViewTransform,
@@ -53,7 +38,7 @@ export function drawScene(
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
 
-  applyViewTransform(ctx, view, dpr);
+  view.applyTo(ctx, dpr);
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 

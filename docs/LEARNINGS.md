@@ -122,3 +122,44 @@ engine); cache invalidation by reference identity.
 
 **Open questions:** arrow keys currently pan (placeholder) — they become
 nudge in Stage 5; pan moves to space-drag/middle-button in Stage 8.
+
+---
+
+## Stage 4 — Drawing tools v1 (2026-12-12)
+
+**Built:** `Tool` interface + `ToolRouter`; shared `DragShapeTool` FSM
+(threshold in *screen* px via stored start-screen point); pen pipeline
+(coalesced samples → 2px decimation → DP simplify → commit); rect/ellipse/
+line tools; `Command` + `AddShapeCommand` + `store.dispatch` landed early
+(spec said "commit via command"); undo/redo keyboard shortcuts already live;
+per-tool cursors; event-kind-aware dirty flags.
+
+**Decisions:**
+- **Commands now, not Stage 7**: the spec's Stage 4 line says "commit via
+  command", so `dispatch`/stacks exist already; Stage 7 becomes mostly UI
+  (buttons, coalescing, coverage) instead of a refactor.
+- **`ToolContext` as the tool seam**: tools can `commitShape`/`setPreview`/
+  `pxToWorld` and nothing else — they can't reach doc, history, or React.
+  Narrow seams make tools trivially reviewable.
+- **`getCoalescedEvents()` matters**: the OS batches rapid pointermoves;
+  without it, fast strokes get few samples and look polygonal.
+- **Thresholds in screen px, geometry in world**: `pxToWorld` converts —
+  same feel at any zoom, and zoomed-in drawing captures more detail
+  (deliberate, not a bug).
+- **DP epsilon tied to zoom** (1 screen px): simplification is proportional
+  to what you can see, so deep-zoom strokes keep their detail.
+
+**Bugs/lessons:**
+- `noUnusedParameters` forced the `_e` convention in stubs; decided to keep
+  constructor `ctx` + `void` marker rather than remove — stays consistent
+  with real tools' shape.
+- Duplicate-comment slip during refactor — keep an eye on edit-target
+  uniqueness when a comment repeats in a file.
+
+**Interview concepts:** finite state machines for UI gestures; event
+coalescing (why `pointermove` ≠ 1:1 with mouse moves); Douglas-Peucker
+(iterative-stack version vs naive recursion); command-vs-memento (now with
+real code); narrow capability interfaces (ToolContext).
+
+**Open questions:** arrow-key conflict still pending (pan placeholder vs
+nudge) — resolves when select tool lands.

@@ -38,11 +38,13 @@ Ticked = implemented & verified. Legend: `[x]` done · `[~]` in progress · `[ ]
 
 ## Stage 4 — Drawing tools v1
 
-- [ ] Tool interface `{onPointerDown, onPointerMove, onPointerUp, onCancel}` + router
-- [ ] Tool state machine (idle → pressed → dragging → commit, 3px threshold, pointer capture)
-- [ ] Pen: coalesced events → min-distance decimation → polyline → Douglas-Peucker on commit
-- [ ] Rect / ellipse / line tools: overlay drag-preview, commit via command
-- [ ] Verify: draw each shape; persists across re-render
+- [x] Tool interface `{onPointerDown, onPointerMove, onPointerUp, onCancel}` + router
+- [x] Tool state machine (idle → pressed → dragging → commit, 3px threshold, pointer capture)
+- [x] Pen: coalesced events → min-distance decimation → polyline → Douglas-Peucker on commit
+- [x] Rect / ellipse / line tools: overlay drag-preview, commit via command
+- [x] Command seam early: `Command` interface + `dispatch` + `AddShapeCommand` (stacks exist; undo keys work; UI in Stage 7)
+- [x] Store event kinds (`doc`/`view`/`overlay`/`selection`) → minimal layer dirtying
+- [x] Verify: draw each shape; persists across re-render
 
 ## Stage 5 — Selection & manipulation
 

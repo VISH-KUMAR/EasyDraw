@@ -1,24 +1,34 @@
 /**
  * engine.ts — wires the pieces together: store + render loop + canvases +
- * input listeners. Instantiated once by EditorCanvas; owns everything
- * imperative. React talks to it only through this facade.
+ * tool router + input listeners. Instantiated once by EditorCanvas; owns
+ * everything imperative. React talks to it only through this facade.
  *
- * Stage 3 scope: render a hardcoded doc; keyboard/wheel pan-zoom to prove
- * the view transform. Tools and pointer routing land in Stage 4.
+ * The pointer pipeline, end to end (docs/LLD.md §5, §8):
+ *   DOM pointer event
+ *   → screen px (subtract canvas bounding rect — the ONLY place clientX
+ *     is ever read)
+ *   → world units (view.screenToWorld)
+ *   → active tool's state machine
+ *   → ephemeral preview (overlay) OR one command on commit (scene)
  */
+import type { ToolId } from "./types";
 import { Store } from "./store";
+import { AddShapeCommand } from "./commands/addShape";
+import { createDoc } from "./model/shapes";
 import { PathCache } from "./model/pathCache";
 import { RenderLoop } from "./render/renderLoop";
 import { drawScene } from "./render/scene";
 import { drawOverlay } from "./render/overlay";
-import { buildDemoDoc } from "./demoDoc";
+import { ToolRouter } from "../tools/router";
+import type { EnginePointerEvent, ToolContext } from "../tools/types";
 
-const PAN_STEP = 60; // screen px per arrow keypress (placeholder keys)
+const PAN_STEP = 60; // screen px per arrow keypress (placeholder until Stage 8)
 const ZOOM_STEP = 1.2; // multiplicative zoom per +/- keypress
 
 export class Engine {
   private readonly store: Store;
   private readonly loop: RenderLoop;
+  private readonly router: ToolRouter;
   private readonly pathCache = new PathCache();
   private readonly sceneCtx: CanvasRenderingContext2D;
   private readonly overlayCtx: CanvasRenderingContext2D;
@@ -38,7 +48,16 @@ export class Engine {
     this.sceneCtx = sctx;
     this.overlayCtx = octx;
 
-    this.store = new Store(buildDemoDoc());
+    this.store = new Store(createDoc("Untitled"));
+
+    // The narrow seam tools are allowed to touch (docs/LLD.md §5):
+    // preview (overlay-only) and commit (one command). Nothing else.
+    const toolCtx: ToolContext = {
+      commitShape: (shape) => this.store.dispatch(new AddShapeCommand(shape)),
+      setPreview: (shape) => this.store.setPreview(shape),
+      pxToWorld: (px) => px / this.store.view.scale,
+    };
+    this.router = new ToolRouter(toolCtx);
 
     this.loop = new RenderLoop(
       () =>
@@ -56,29 +75,36 @@ export class Engine {
           this.overlayCtx,
           this.store.doc,
           this.store.view,
+          this.store.ephemeral,
           this.cssW,
           this.cssH,
           this.dpr,
         ),
     );
 
-    // Any store change → repaint both layers. Stage 4+ will distinguish
-    // doc vs view vs ephemeral changes to dirty only what's needed.
-    this.unsubStore = this.store.subscribe(() => {
-      this.loop.markSceneDirty();
+    // Dirty only what the event kind can affect (docs/LLD.md §4).
+    this.unsubStore = this.store.subscribe((kind) => {
+      if (kind === "doc" || kind === "view") this.loop.markSceneDirty();
       this.loop.markOverlayDirty();
     });
 
-    // Placeholder pan/zoom input until real interaction lands in Stage 8.
-    window.addEventListener("keydown", this.onKeyDown);
+    scene.addEventListener("pointerdown", this.onPointerDown);
+    scene.addEventListener("pointermove", this.onPointerMove);
+    scene.addEventListener("pointerup", this.onPointerUp);
+    scene.addEventListener("pointercancel", this.onPointerCancel);
     scene.addEventListener("wheel", this.onWheel, { passive: false });
+    window.addEventListener("keydown", this.onKeyDown);
 
     this.loop.start();
   }
 
+  setTool(id: ToolId): void {
+    this.router.setActive(id);
+  }
+
   /** Called by EditorCanvas' ResizeObserver. Sizes both backing stores to
-   *  CSS box × DPR — the "crisp on Retina" bit (docs/CONFIG.md aside:
-   *  canvas.width/height are device pixels, CSS size stays 100%). */
+   *  CSS box × DPR — the "crisp on Retina" bit (canvas.width/height are
+   *  device pixels; CSS size stays 100%). */
   resize(cssW: number, cssH: number): void {
     this.cssW = cssW;
     this.cssH = cssH;
@@ -93,9 +119,76 @@ export class Engine {
     this.loop.markOverlayDirty();
   }
 
+  // -- pointer pipeline -----------------------------------------------------
+
+  /** Normalize a DOM PointerEvent into the tool-facing event. The single
+   *  conversion point for clientX → screen → world (docs/LLD.md §3). */
+  private toEngineEvent(e: PointerEvent): EnginePointerEvent {
+    const rect = this.scene.getBoundingClientRect();
+    const screen = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    // getCoalescedEvents: the OS batches fast pointer moves; the pen wants
+    // every sample or fast strokes become polygons instead of curves.
+    const raw = e.getCoalescedEvents?.() ?? [e];
+    const samples = (raw.length > 0 ? raw : [e]).map((ev) =>
+      this.store.view.screenToWorld({
+        x: ev.clientX - rect.left,
+        y: ev.clientY - rect.top,
+      }),
+    );
+    return {
+      world: this.store.view.screenToWorld(screen),
+      screen,
+      samples,
+      button: e.button,
+      shiftKey: e.shiftKey,
+      altKey: e.altKey,
+      pointerId: e.pointerId,
+    };
+  }
+
+  private onPointerDown = (e: PointerEvent): void => {
+    // Capture on the scene canvas: drags that leave the element still
+    // complete, and pointerup always arrives (docs/LLD.md §5).
+    this.scene.setPointerCapture(e.pointerId);
+    this.router.onPointerDown(this.toEngineEvent(e));
+  };
+
+  private onPointerMove = (e: PointerEvent): void => {
+    this.router.onPointerMove(this.toEngineEvent(e));
+  };
+
+  private onPointerUp = (e: PointerEvent): void => {
+    this.router.onPointerUp(this.toEngineEvent(e));
+  };
+
+  private onPointerCancel = (e: PointerEvent): void => {
+    void e;
+    this.router.cancel();
+  };
+
+  // -- keys / wheel ---------------------------------------------------------
+
   private onKeyDown = (e: KeyboardEvent): void => {
-    // Don't hijack typing in the doc-name input.
     if (e.target instanceof HTMLInputElement) return;
+
+    // Undo/redo — full UX (buttons, coalescing) lands in Stage 7.
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && e.key.toLowerCase() === "z") {
+      if (e.shiftKey) this.store.redo();
+      else this.store.undo();
+      e.preventDefault();
+      return;
+    }
+    if (e.ctrlKey && e.key.toLowerCase() === "y") {
+      this.store.redo();
+      e.preventDefault();
+      return;
+    }
+
+    if (e.key === "Escape") {
+      this.router.cancel();
+      return;
+    }
 
     const { view } = this.store;
     const center = { x: this.cssW / 2, y: this.cssH / 2 };
@@ -129,8 +222,6 @@ export class Engine {
     e.preventDefault();
   };
 
-  /** Wheel zoom-to-cursor — early version of the Stage 8 interaction,
-   *  included now because it's the fastest way to *feel* the transform. */
   private onWheel = (e: WheelEvent): void => {
     e.preventDefault();
     const rect = this.scene.getBoundingClientRect();
@@ -141,8 +232,12 @@ export class Engine {
 
   destroy(): void {
     this.unsubStore();
-    window.removeEventListener("keydown", this.onKeyDown);
+    this.scene.removeEventListener("pointerdown", this.onPointerDown);
+    this.scene.removeEventListener("pointermove", this.onPointerMove);
+    this.scene.removeEventListener("pointerup", this.onPointerUp);
+    this.scene.removeEventListener("pointercancel", this.onPointerCancel);
     this.scene.removeEventListener("wheel", this.onWheel);
+    window.removeEventListener("keydown", this.onKeyDown);
     this.loop.stop();
   }
 }

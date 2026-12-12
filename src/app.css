@@ -162,3 +162,15 @@ body,
 .canvas-host canvas.overlay {
   pointer-events: none; /* overlay is paint-only; events land on scene */
 }
+
+/* Per-tool cursor feedback — driven by the data-tool attribute React sets. */
+.canvas-host[data-tool="pen"] canvas,
+.canvas-host[data-tool="rect"] canvas,
+.canvas-host[data-tool="ellipse"] canvas,
+.canvas-host[data-tool="line"] canvas {
+  cursor: crosshair;
+}
+
+.canvas-host[data-tool="text"] canvas {
+  cursor: text;
+}

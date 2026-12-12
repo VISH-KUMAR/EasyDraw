@@ -15,9 +15,9 @@ API. Developed in stages; see `EDITOR_APP_PROMPT.md` for the process.
 
 ## Status
 
-Stage 3 (core engine) — Doc model, store, view transform, rAF/dirty-flag
-render loop, path-cached scene renderer, overlay chrome. Demo shapes render;
-arrow keys pan, wheel zooms, `+`/`-`/`0` zoom keys work.
+Stage 4 (drawing tools) — pen/rect/ellipse/line tools work: drag-previews
+on overlay, commits via commands. Cmd/Ctrl+Z already undoes. Select/text
+are stubs until Stages 5–6.
 
 ## Develop
 

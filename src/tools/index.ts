@@ -1,8 +1,7 @@
 /**
  * src/tools — one file per tool, each implementing the Tool interface
- * (onPointerDown/onPointerMove/onPointerUp/onCancel — see docs/LLD.md §5).
- *
- * Populated in Stage 4. This index will re-export the tool registry.
+ * (onPointerDown/onPointerMove/onPointerUp/onCancel — docs/LLD.md §5).
+ * `router.ts` owns the active-tool dispatch; `types.ts` defines the seam.
  */
-
-export {};
+export { ToolRouter } from "./router";
+export type { EnginePointerEvent, Tool, ToolContext } from "./types";

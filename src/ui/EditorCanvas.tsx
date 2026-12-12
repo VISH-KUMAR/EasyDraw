@@ -43,8 +43,11 @@ export default function EditorCanvas({ activeTool }: Props) {
     };
   }, []);
 
-  // Stage 4: forwarded to the tool router.
-  void activeTool;
+  // Tool switching: React owns the *which tool* chrome state; the engine
+  // owns what it means. Switching cancels any in-progress gesture (router).
+  useEffect(() => {
+    engineRef.current?.setTool(activeTool);
+  }, [activeTool]);
 
   return (
     <div ref={hostRef} className="canvas-host" data-tool={activeTool}>
