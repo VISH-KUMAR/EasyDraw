@@ -23,6 +23,10 @@ interface Props {
   fillColor: string | null;
   onStrokeChange: (color: string) => void;
   onFillChange: (color: string | null) => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
 }
 
 /** Drawing/select tools, top to bottom — matches the shortcut map in
@@ -188,6 +192,10 @@ export default function Toolbar({
   fillColor,
   onStrokeChange,
   onFillChange,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
 }: Props) {
   return (
     <nav className="toolbar" aria-label="Drawing tools">
@@ -220,10 +228,20 @@ export default function Toolbar({
 
       <div className="divider" />
 
-      <button className="tool-btn" title="Undo (Stage 7)" disabled>
+      <button
+        className="tool-btn"
+        title="Undo (⌘Z)"
+        disabled={!canUndo}
+        onClick={onUndo}
+      >
         <UndoIcon />
       </button>
-      <button className="tool-btn" title="Redo (Stage 7)" disabled>
+      <button
+        className="tool-btn"
+        title="Redo (⌘⇧Z)"
+        disabled={!canRedo}
+        onClick={onRedo}
+      >
         <RedoIcon />
       </button>
     </nav>

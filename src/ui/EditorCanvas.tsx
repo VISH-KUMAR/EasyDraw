@@ -6,6 +6,10 @@ interface Props {
   activeTool: ToolId;
   strokeColor: string;
   fillColor: string | null;
+  /** Called once with the engine after mount (and null on unmount) so the
+   *  shell can reach engine methods (undo/redo, …). Pass a stable callback
+   *  (e.g. a setState setter) — it's captured by the mount effect. */
+  onEngineReady?: (engine: Engine | null) => void;
 }
 
 /**
@@ -21,6 +25,7 @@ export default function EditorCanvas({
   activeTool,
   strokeColor,
   fillColor,
+  onEngineReady,
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<HTMLCanvasElement>(null);
@@ -35,6 +40,7 @@ export default function EditorCanvas({
 
     const engine = new Engine(scene, overlay);
     engineRef.current = engine;
+    onEngineReady?.(engine);
 
     const ro = new ResizeObserver(() => {
       const { width, height } = host.getBoundingClientRect();
@@ -46,7 +52,10 @@ export default function EditorCanvas({
       ro.disconnect();
       engine.destroy();
       engineRef.current = null;
+      onEngineReady?.(null);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-once: the
+    // engine is created once; onEngineReady is expected to be stable.
   }, []);
 
   // Tool switching: React owns the *which tool* chrome state; the engine

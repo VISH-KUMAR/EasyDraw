@@ -39,7 +39,8 @@ export function createDoc(name = "Untitled"): Doc {
 }
 
 /** Append a shape to the document, in front of everything else.
- *  Stage 7 will route this through AddShapeCommand instead. */
+ *  Construction/seeding only — user-facing mutations go through
+ *  AddShapeCommand so they're undoable (docs/LLD.md §7). */
 export function addShape(doc: Doc, shape: Shape): void {
   doc.shapes.set(shape.id, shape);
   doc.order.push(shape.id);

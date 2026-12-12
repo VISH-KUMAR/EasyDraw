@@ -15,9 +15,8 @@ API. Developed in stages; see `EDITOR_APP_PROMPT.md` for the process.
 
 ## Status
 
-Stage 6 (primitives + colors) — pen, rect, ellipse, line, polygon, star,
-arrow, text; stroke/fill swatch panel (applies to selection, undoable);
-select/move/resize/marquee/delete; undo/redo keys.
+Stage 7 (undo/redo) — all mutations are commands; Cmd/Ctrl+Z, ⌘⇧Z, Ctrl+Y
+and toolbar buttons work; nudges coalesce into one undo step.
 
 ## Develop
 

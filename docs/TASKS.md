@@ -68,12 +68,12 @@ Ticked = implemented & verified. Legend: `[x]` done · `[~]` in progress · `[ ]
 
 ## Stage 7 — Undo/redo
 
-- [ ] `Command` interface + undo/redo stacks in store
-- [ ] All mutations routed through commands
-- [ ] Gesture = one undo step (ephemeral preview → single command at commit)
-- [ ] `merge()` coalescing for nudges/continuous ops
-- [ ] Shortcuts: Cmd/Ctrl+Z, +Shift+Z, Ctrl+Y; toolbar buttons enabled; redo cleared on new command
-- [ ] Verify: every Stage 4–6 op undoes/redoes
+- [x] `Command` interface + undo/redo stacks in store
+- [x] All mutations routed through commands (grepped: only commands touch doc.shapes/order)
+- [x] Gesture = one undo step (ephemeral preview → single command at commit)
+- [x] `merge()` coalescing for nudges/continuous ops (800ms sliding window)
+- [x] Shortcuts: Cmd/Ctrl+Z, +Shift+Z, Ctrl+Y; toolbar buttons enabled; redo cleared on new command
+- [x] Verify: every Stage 4–6 op undoes/redoes (8 history unit tests + live button check)
 
 ## Stage 8 — Interaction polish
 

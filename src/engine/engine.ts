@@ -127,6 +127,33 @@ export class Engine {
     return this.store;
   }
 
+  // -- history (undo/redo) — public facade for the toolbar ---------------
+
+  undo(): void {
+    this.store.undo();
+  }
+
+  redo(): void {
+    this.store.redo();
+  }
+
+  get canUndo(): boolean {
+    return this.store.canUndo;
+  }
+
+  get canRedo(): boolean {
+    return this.store.canRedo;
+  }
+
+  /** Subscribe to history-availability changes. The stacks only move on
+   *  dispatch/undo/redo — all of which already emit "doc" — so that's the
+   *  trigger. Callers should sync once themselves after subscribing. */
+  onHistoryChange(fn: () => void): () => void {
+    return this.store.subscribe((kind) => {
+      if (kind === "doc") fn();
+    });
+  }
+
   setTool(id: ToolId): void {
     this.router.setActive(id);
     // Tool switch resets inline cursor — the data-tool CSS attribute

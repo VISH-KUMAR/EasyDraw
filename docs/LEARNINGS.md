@@ -263,3 +263,37 @@ commit triggers (click vs dblclick vs Enter).
 **Open questions:** double-click text *editing* still lands Stage 8; no
 font-family picker yet (sans-serif only); swatch set is fixed — custom
 color input is a could-have.
+
+---
+
+## Stage 7 — Undo/redo UX (2026-12-12)
+
+**Built:** the command stacks existed since Stage 4 — this stage was the
+wiring: `Engine.undo/redo/canUndo/canRedo/onHistoryChange` facade, an
+`onEngineReady` bridge prop on EditorCanvas so the shell can reach the
+engine, App mirrors `canUndo/canRedo` via store "doc" events, and the
+toolbar stubs became real buttons. Plus `store.test.ts` — 8 history tests
+(round-trips, redo-branch kill, z-index-preserving delete undo, merge
+coalescing in/out of window, cross-id non-merge).
+
+**Decisions:**
+- **History availability rides the "doc" event kind** — stacks only move
+  on dispatch/undo/redo, all of which already emit "doc". No new event
+  kind needed; subscribers just re-check `canUndo/canRedo`.
+- **Engine reaches React via `onEngineReady`, not context/ref-forwarding**
+  — EditorCanvas stays the single bridge component; App stores the engine
+  handle and calls facade methods. Keeps the "React mirrors, never owns"
+  rule while letting buttons act.
+- **Tested merge via `Date.now` spy, not fake timers** —
+  `vi.useFakeTimers()` hangs vitest 4's runner internals; spying on the
+  one clock the command reads is precise and harmless.
+
+**Interview concepts:** the whole stage is the "command pattern pays off
+later" argument — undo landed in Stage 4 as a seam, and Stage 7 was ~30
+lines of UI. Also good: undoable-vs-session state (selection is in Doc
+but deliberately NOT a command), and merge-window trade-offs (sliding
+800ms: a burst = one step, a pause starts a new step).
+
+**Open questions:** no undo-step cap yet (unbounded stacks — fine until
+huge docs); style changes don't merge (each color pick = one undo step —
+could coalesce same-ids style changes later).
