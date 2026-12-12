@@ -1,0 +1,105 @@
+# TASKS — EasyDraw stage checklist
+
+One checkbox per deliverable from the stage plan (`EDITOR_APP_PROMPT.md`).
+Ticked = implemented & verified. Legend: `[x]` done · `[~]` in progress · `[ ]` pending.
+
+---
+
+## Stage 1 — Design documentation
+
+- [x] `docs/PRD.md` — user stories, MoSCoW features, acceptance criteria, out-of-scope
+- [x] `docs/ARCHITECTURE.md` — data flow, module boundaries, canvas-vs-SVG decision
+- [x] `docs/LLD.md` — doc model, coords math, render loop, tool FSM, undo, sequence diagrams, persistence
+- [x] `docs/LEARNINGS.md` seeded
+- [x] Decisions locked: direction-dependent marquee; `docId`-keyed persistence (multi-doc later); command-based undo
+- [x] Reviewed & approved by owner
+
+## Stage 2 — Scaffolding + base UI
+
+- [x] Vite + React + TS strict (`noUncheckedIndexedAccess`), Vitest
+- [x] Folder structure per ARCHITECTURE.md (`src/engine`, `src/tools`, `src/ui`)
+- [x] Top bar: editable doc name, Export stub
+- [x] Left icon toolbar: select, pen, rect, ellipse, line, text + import/undo/redo stubs
+- [x] `EditorCanvas`: stacked scene/overlay canvases, ResizeObserver + DPR scaling
+- [x] `.gitignore`
+- [x] Verify: app runs, toolbar toggles, canvas crisp on Retina
+
+## Stage 3 — Core engine (no tools yet)
+
+- [ ] `Doc` model (`shapes` map + `order` + `selection`) + Shape discriminated union
+- [ ] In-memory store with subscribe/notify
+- [ ] `ViewTransform` {tx, ty, scale} + `screenToWorld`/`worldToScreen` (DOMMatrix)
+- [ ] Render loop: rAF + dirty flags; `drawScene` iterates `doc.order`
+- [ ] Overlay canvas wired (independent dirty flag)
+- [ ] Viewport culling stub
+- [ ] Path2D cache per shape
+- [ ] Verify: hardcoded demo shapes render; pan/zoom placeholder keys work
+
+## Stage 4 — Drawing tools v1
+
+- [ ] Tool interface `{onPointerDown, onPointerMove, onPointerUp, onCancel}` + router
+- [ ] Tool state machine (idle → pressed → dragging → commit, 3px threshold, pointer capture)
+- [ ] Pen: coalesced events → min-distance decimation → polyline → Douglas-Peucker on commit
+- [ ] Rect / ellipse / line tools: overlay drag-preview, commit via command
+- [ ] Verify: draw each shape; persists across re-render
+
+## Stage 5 — Selection & manipulation
+
+- [ ] Click-select: hit-test (bbox → `isPointInPath/Stroke`, topmost-first)
+- [ ] Shift-click multi-select
+- [ ] Drag-move: world-space grab offset + threshold; overlay ghost preview
+- [ ] Marquee: direction-dependent (L→R contained, R→L intersecting)
+- [ ] 8 resize handles: screen-size, per-handle cursors, anchored resize
+- [ ] Delete key removes selection
+- [ ] Verify: select/move/resize/multi-select/marquee/delete feel right
+
+## Stage 6 — More primitives
+
+- [ ] Polygon tool (click vertices, double-click/Enter closes)
+- [ ] Star generator
+- [ ] Arrow (line + head)
+- [ ] Text tool (DOM overlay input → canvas text on commit)
+- [ ] Verify: each draws/selects/moves/resizes
+
+## Stage 7 — Undo/redo
+
+- [ ] `Command` interface + undo/redo stacks in store
+- [ ] All mutations routed through commands
+- [ ] Gesture = one undo step (ephemeral preview → single command at commit)
+- [ ] `merge()` coalescing for nudges/continuous ops
+- [ ] Shortcuts: Cmd/Ctrl+Z, +Shift+Z, Ctrl+Y; toolbar buttons enabled; redo cleared on new command
+- [ ] Verify: every Stage 4–6 op undoes/redoes
+
+## Stage 8 — Interaction polish
+
+- [ ] Space-drag / middle-button pan
+- [ ] Wheel zoom-to-cursor (clamped), zoom-to-fit button
+- [ ] Pinch zoom (if cheap)
+- [ ] Snap-to-grid toggle + prerendered offscreen grid
+- [ ] Double-click text edit; Escape cancels; pointercancel handled
+- [ ] Verify: full interaction matrix
+
+## Stage 9 — Import SVG & images
+
+- [ ] Image: file input / drag-drop → `createImageBitmap` → image shape (aspect kept, drop point, world coords)
+- [ ] SVG: parse → shapes/paths → model or `Path2D`; document fidelity limits
+- [ ] Verify: real SVG + PNG imported, selectable/movable/undoable
+
+## Stage 10 — Optimization pass
+
+- [ ] Measure: render time at 5k/10k/50k shapes + on-screen FPS meter
+- [ ] Apply where justified: viewport culling, offscreen grid, Path2D reuse, `willReadFrequently`, typed-array points, rbush index
+- [ ] Record before/after numbers; document what was NOT optimized
+
+## Stage 11 — Persistence & export
+
+- [ ] Debounced autosave → IndexedDB; restore on load; `beforeunload`/`visibilitychange` flush
+- [ ] Multi-document: doc list UI (new/rename/switch/delete) on the `docId`-keyed schema
+- [ ] Export PNG (re-render at chosen scale), SVG serialization, JSON save/load
+- [ ] Verify: refresh restores; exports open correctly
+
+## Stage 12 — Wrap-up
+
+- [ ] Update all docs to match reality
+- [ ] Final `LEARNINGS.md` pass
+- [ ] Demo script for interviewers

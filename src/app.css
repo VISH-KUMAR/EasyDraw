@@ -1,0 +1,164 @@
+/* EasyDraw — app shell styles.
+ * Design target: autodraw.com feel — white canvas, slim grey chrome,
+ * no visual noise. */
+
+:root {
+  --chrome-bg: #fafafa;
+  --chrome-border: #e2e2e2;
+  --icon: #555;
+  --icon-active-bg: #e8f0fe;
+  --icon-active: #1a73e8;
+  --canvas-bg: #ffffff;
+  --toolbar-w: 52px;
+  --topbar-h: 44px;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* ---- Top bar ---- */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: var(--topbar-h);
+  padding: 0 12px;
+  background: var(--chrome-bg);
+  border-bottom: 1px solid var(--chrome-border);
+}
+
+.topbar .doc-name {
+  font-size: 14px;
+  color: #333;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 4px 8px;
+  background: transparent;
+  min-width: 8ch;
+  max-width: 40ch;
+}
+
+.topbar .doc-name:hover {
+  border-color: var(--chrome-border);
+}
+
+.topbar .doc-name:focus {
+  outline: none;
+  border-color: var(--icon-active);
+  background: #fff;
+}
+
+.topbar .spacer {
+  flex: 1;
+}
+
+.topbar .export-btn {
+  font-size: 13px;
+  color: var(--icon);
+  background: transparent;
+  border: 1px solid var(--chrome-border);
+  border-radius: 6px;
+  padding: 5px 12px;
+  cursor: pointer;
+}
+
+.topbar .export-btn:hover {
+  background: #f0f0f0;
+}
+
+/* ---- Body: toolbar + canvas ---- */
+
+.app-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: var(--toolbar-w);
+  padding: 8px 0;
+  background: var(--chrome-bg);
+  border-right: 1px solid var(--chrome-border);
+  overflow-y: auto;
+}
+
+.tool-btn {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--icon);
+  cursor: pointer;
+}
+
+.tool-btn:hover {
+  background: #eee;
+}
+
+.tool-btn.active {
+  background: var(--icon-active-bg);
+  color: var(--icon-active);
+}
+
+.tool-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.tool-btn:disabled:hover {
+  background: transparent;
+}
+
+.toolbar .divider {
+  width: 24px;
+  height: 1px;
+  margin: 6px 0;
+  background: var(--chrome-border);
+}
+
+/* ---- Canvas area ---- */
+
+.canvas-host {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  background: var(--canvas-bg);
+}
+
+/* Two stacked layers: the scene bitmap (expensive, repaints on doc/view
+ * changes only) and the overlay (cheap chrome: selection, marquee,
+ * previews — repaints freely during gestures). See docs/ARCHITECTURE.md §8. */
+.canvas-host canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  touch-action: none; /* pointer events, not browser gestures */
+}
+
+.canvas-host canvas.overlay {
+  pointer-events: none; /* overlay is paint-only; events land on scene */
+}

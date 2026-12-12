@@ -10,7 +10,19 @@ API. Developed in stages; see `EDITOR_APP_PROMPT.md` for the process.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — data flow, module boundaries, key trade-offs
 - [`docs/LLD.md`](docs/LLD.md) — types, state machines, math, sequence diagrams
 - [`docs/LEARNINGS.md`](docs/LEARNINGS.md) — per-stage decisions, lessons, interview notes
+- [`docs/TASKS.md`](docs/TASKS.md) — stage-by-stage checklist (live status)
+- [`docs/CONFIG.md`](docs/CONFIG.md) — tsconfig ×3 + vite.config explained line by line
 
 ## Status
 
-Stage 1 (design docs) — in review. No app code yet.
+Stage 2 (scaffolding + base UI) — Vite + React + TS shell running;
+canvas mounts and resizes DPR-correctly. Engine lands in Stage 3.
+
+## Develop
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm run build    # typecheck + production build
+npm test         # vitest
+```

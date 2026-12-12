@@ -46,3 +46,39 @@ MVC-vs-command-based mutation control.
 **Open questions:** selection persistence across reload (flagged in PRD §5);
 whether nudge-coalescing window should be time-based or gesture-based —
 revisit at Stage 7.
+
+---
+
+## Stage 2 — Scaffolding + base UI (2026-12-12)
+
+**Built:** Vite + React 19 + TS strict (with `noUncheckedIndexedAccess`).
+Autodraw-style shell: slim left icon toolbar (6 tools + import/undo/redo
+stubs), minimal top bar (editable doc name, Export stub), `EditorCanvas`
+mounting stacked scene/overlay canvases that resize via `ResizeObserver`
+with `devicePixelRatio` scaling. Placeholder dot-grid paint until the
+render loop lands in Stage 3.
+
+**Decisions:**
+- **Manual scaffold over `create-vite`** — deterministic in a non-empty
+  repo, and we control the tsconfig (project references +
+  `noUncheckedIndexedAccess`, which matters for the `Id`-indexed maps
+  coming in Stage 3).
+- **Inline SVG icons** over an icon library — 9 tiny stroke icons,
+  `currentColor`, zero dependency.
+- **React 19 gotcha hit early:** no global `JSX` namespace — icon
+  components typed as `ComponentType<SVGProps<SVGSVGElement>>`.
+- Overlay canvas is `pointer-events: none` — paint-only; all events land
+  on the scene canvas. One event path, no split handling.
+
+**Bugs/lessons:**
+- `canvas.width/height` are *device* pixels; CSS keeps `100%`. Setting
+  them resets the ctx transform, so the DPR scale is reapplied every
+  resize — easy to forget and produce a blurry canvas.
+- npm audit flagged vitest's `tinypool`/`@vitest/mocker` (dev-only);
+  bumped to vitest 5.x — worth keeping audit-clean from day one.
+
+**Interview concepts:** DPR-aware canvas sizing (backing store vs CSS
+box), ResizeObserver over window.resize, React↔imperative boundary
+(canvas owned by refs/effects, React only owns chrome state).
+
+**Open questions:** none new.
