@@ -15,8 +15,9 @@ API. Developed in stages; see `EDITOR_APP_PROMPT.md` for the process.
 
 ## Status
 
-Stage 7 (undo/redo) — all mutations are commands; Cmd/Ctrl+Z, ⌘⇧Z, Ctrl+Y
-and toolbar buttons work; nudges coalesce into one undo step.
+Stage 8 (interaction polish) — Space/middle-drag pan, wheel + pinch zoom,
+zoom controls with fit, snap-to-grid, double-click text editing. Undo/
+redo via keys and toolbar buttons.
 
 ## Develop
 

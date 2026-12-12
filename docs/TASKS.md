@@ -77,12 +77,12 @@ Ticked = implemented & verified. Legend: `[x]` done · `[~]` in progress · `[ ]
 
 ## Stage 8 — Interaction polish
 
-- [ ] Space-drag / middle-button pan
-- [ ] Wheel zoom-to-cursor (clamped), zoom-to-fit button
-- [ ] Pinch zoom (if cheap)
-- [ ] Snap-to-grid toggle + prerendered offscreen grid
-- [ ] Double-click text edit; Escape cancels; pointercancel handled
-- [ ] Verify: full interaction matrix
+- [x] Space-drag / middle-button pan (grab→grabbing cursor, tool-agnostic)
+- [x] Wheel zoom-to-cursor (clamped 0.1–16), zoom-to-fit button + −/%/+ controls
+- [x] Pinch zoom (trackpad pinch = wheel+ctrlKey convention, hotter factor)
+- [x] Snap-to-grid toggle + prerendered offscreen grid (pattern tile, world-aligned)
+- [x] Double-click text edit (seeded editor → UpdateShapesCommand; empty deletes); Escape cancels; pointercancel handled
+- [x] Verify: full interaction matrix (live-tested: pan delta, snap, zoom, fit, edit)
 
 ## Stage 9 — Import SVG & images
 

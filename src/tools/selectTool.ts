@@ -21,6 +21,8 @@ import {
   snapshotShapes,
 } from "../engine/commands/moveShapes";
 import { UpdateShapesCommand } from "../engine/commands/updateShapes";
+import { DeleteShapesCommand } from "../engine/commands/deleteShapes";
+import { measureText } from "../engine/model/textMetrics";
 import type { EnginePointerEvent, Tool, ToolContext } from "./types";
 
 const DRAG_THRESHOLD_PX = 3;
@@ -212,11 +214,13 @@ export class SelectTool implements Tool {
       }
 
       case "moving": {
+        // Snap the DELTA — movement quantizes to grid steps, so shapes
+        // keep their off-grid alignment (grid snap, not grid magnet).
         this.ctx.patchEphemeral({
-          moveOffset: {
+          moveOffset: this.ctx.snap({
             x: e.world.x - s.anchor.x,
             y: e.world.y - s.anchor.y,
-          },
+          }),
         });
         break;
       }
@@ -246,7 +250,7 @@ export class SelectTool implements Tool {
       }
 
       case "resizing": {
-        const nb = this.resizedBBox(s.origBBox, s.handle, e.world);
+        const nb = this.resizedBBox(s.origBBox, s.handle, this.ctx.snap(e.world));
         this.ctx.setPreview(
           rectShape(nb.minX, nb.minY, nb.maxX - nb.minX, nb.maxY - nb.minY, {
             stroke: "#1a73e8",
@@ -281,11 +285,13 @@ export class SelectTool implements Tool {
       }
 
       case "moving": {
-        const dx = e.world.x - s.anchor.x;
-        const dy = e.world.y - s.anchor.y;
-        if (dx !== 0 || dy !== 0) {
+        const d = this.ctx.snap({
+          x: e.world.x - s.anchor.x,
+          y: e.world.y - s.anchor.y,
+        });
+        if (d.x !== 0 || d.y !== 0) {
           this.ctx.dispatch(
-            new MoveShapesCommand([...doc.selection], dx, dy, s.before),
+            new MoveShapesCommand([...doc.selection], d.x, d.y, s.before),
           );
         }
         this.ctx.patchEphemeral({ moveOffset: null });
@@ -299,7 +305,7 @@ export class SelectTool implements Tool {
       }
 
       case "resizing": {
-        const nb = this.resizedBBox(s.origBBox, s.handle, e.world);
+        const nb = this.resizedBBox(s.origBBox, s.handle, this.ctx.snap(e.world));
         const { origin, sx, sy } = this.resizeParams(s.origBBox, nb, s.handle);
         const after = new Map<Id, Shape>();
         for (const [id, shape] of s.before) {
@@ -310,6 +316,33 @@ export class SelectTool implements Tool {
         break;
       }
     }
+  }
+
+  /** Double-click a TextShape → reopen the DOM editor seeded with its
+   *  text. Commit goes through commands: empty text deletes the shape,
+   *  otherwise a before/after UpdateShapesCommand carries the new text +
+   *  re-measured box (undoable either way). */
+  onDoubleClick(e: EnginePointerEvent): void {
+    const hitId = this.ctx.hitTest(e.world);
+    const shape = hitId ? this.ctx.doc.shapes.get(hitId) : null;
+    if (!shape || shape.type !== "text") return;
+    const orig = shape;
+    this.ctx.openTextEditor(
+      { x: orig.x, y: orig.y },
+      orig.fontSize,
+      (text) => {
+        if (text === null) return; // Escape — leave the shape alone
+        if (text.trim().length === 0) {
+          this.ctx.dispatch(new DeleteShapesCommand(this.ctx.doc, [orig.id]));
+          return;
+        }
+        const { w, h } = measureText(text, orig.fontSize, orig.fontFamily);
+        const before = new Map([[orig.id, orig]]);
+        const after = new Map([[orig.id, { ...orig, text, w, h }]]);
+        this.ctx.dispatch(new UpdateShapesCommand("Edit text", before, after));
+      },
+      { initial: orig.text, color: orig.style.stroke },
+    );
   }
 
   onCancel(): void {

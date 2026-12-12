@@ -19,6 +19,7 @@ export default function App() {
   const [engine, setEngine] = useState<Engine | null>(null);
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
+  const [gridEnabled, setGridEnabled] = useState(false);
 
   // Mirror undo/redo availability for the toolbar buttons. The engine
   // fires on every history mutation; we sync once on subscribe.
@@ -51,11 +52,14 @@ export default function App() {
           canRedo={canRedo}
           onUndo={() => engine?.undo()}
           onRedo={() => engine?.redo()}
+          gridEnabled={gridEnabled}
+          onToggleGrid={setGridEnabled}
         />
         <EditorCanvas
           activeTool={activeTool}
           strokeColor={strokeColor}
           fillColor={fillColor}
+          gridEnabled={gridEnabled}
           onEngineReady={setEngine}
         />
       </div>

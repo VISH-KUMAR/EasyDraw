@@ -18,7 +18,7 @@ export class TextTool implements Tool {
 
   onPointerDown(e: EnginePointerEvent): void {
     if (e.button !== 0) return;
-    const world = e.world;
+    const world = this.ctx.snap(e.world);
     const ds = this.ctx.drawingStyle();
     this.ctx.openTextEditor(world, TEXT_FONT_SIZE, (text) => {
       if (text && text.trim().length > 0) {

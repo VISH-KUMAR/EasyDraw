@@ -297,3 +297,47 @@ but deliberately NOT a command), and merge-window trade-offs (sliding
 **Open questions:** no undo-step cap yet (unbounded stacks — fine until
 huge docs); style changes don't merge (each color pick = one undo step —
 could coalesce same-ids style changes later).
+
+---
+
+## Stage 8 — Interaction polish (2026-12-12)
+
+**Built:** Space-drag + middle-button pan (engine-level intercept before
+the router, grab→grabbing), pinch zoom (wheel+ctrlKey = trackpad pinch,
+hotter factor), bottom-right zoom controls (−/%/+/Fit) with live readout,
+`zoomToFit` (union-bbox → clamped scale + centered translate), snap-to-grid
+toggle (toolbar `#` button → `store.gridEnabled` → offscreen-tile grid
+backdrop + `ctx.snap` seam in tools), and dblclick text edit (select tool
+→ seeded editor → UpdateShapesCommand; empty text deletes).
+
+**Decisions:**
+- **Pan is an engine intercept, not a tool** — Space/middle-button bypass
+  the router entirely so it works identically over every tool and can't
+  corrupt a tool's FSM. Pan deltas use clientX (relative motion → no
+  rect math).
+- **`ctx.snap` is a service, applied at commit points only** — draw
+  anchors, polygon vertices, text origin, resize endpoints snap the POINT;
+  move snaps the DELTA (quantized motion keeps off-grid alignment —
+  "grid snap", not "grid magnet"); hit tests and cursors never snap.
+- **Grid = pattern tile, not line loop** — one fillRect per frame at any
+  canvas size; tile cached per cell pitch (regenerates only on zoom).
+  `position:fixed` taught us to fear scroll-container clipping; here the
+  phase is `tx*dpr % cell`, world-aligned by construction.
+- **fit = unionBBox → scale = min(availW/bw, availH/bh) clamped** — same
+  culling bbox reused; nothing new to maintain.
+
+**Bugs/lessons:**
+- Batch-edit collision: two overlapping `old_string` edits in selectTool
+  left `dx,dy` referenced after being renamed — always re-read the hunk
+  after a failed edit in a series.
+
+**Interview concepts:** "how do you pan in a canvas editor" (pointer
+capture + view transform, not scroll); ctrlKey-wheel = pinch (cheap
+trackpad support — real touch pinch needs two-pointer distance math);
+pattern vs immediate-mode drawing cost model; where snapping belongs in
+the pipeline (commit points, not input pipeline — else hover/aiming
+feels dead).
+
+**Open questions:** no "snap to shapes/alignment guides" (smart guides
+are a could-have); grid density collapse at very low zoom is a blunt
+skip (<6px cells); no multi-touch pinch for real touchscreens yet.

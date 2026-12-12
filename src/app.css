@@ -324,6 +324,48 @@ body,
   );
 }
 
+/* ---- Zoom controls (bottom-right, autodraw-style) ---- */
+
+.zoom-controls {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid var(--chrome-border);
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgba(60, 64, 67, 0.18);
+}
+
+.zoom-controls button {
+  min-width: 28px;
+  height: 26px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  color: #3c4043;
+  cursor: pointer;
+}
+
+.zoom-controls button:hover {
+  background: #f1f3f4;
+}
+
+.zoom-controls .zoom-pct {
+  min-width: 44px;
+  text-align: center;
+  font-size: 12px;
+  color: #5f6368;
+  user-select: none;
+}
+
 /* ---- Text tool's DOM editor overlay ---- */
 
 .text-editor {

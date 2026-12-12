@@ -20,13 +20,13 @@ export class PolygonTool implements Tool {
 
   onPointerDown(e: EnginePointerEvent): void {
     if (e.button !== 0) return;
-    this.points.push(e.world);
+    this.points.push(this.ctx.snap(e.world));
   }
 
   onPointerMove(e: EnginePointerEvent): void {
     if (this.points.length === 0) return;
     // Open path + rubber edge to the cursor.
-    this.ctx.setPreview(this.preview(e.world));
+    this.ctx.setPreview(this.preview(this.ctx.snap(e.world)));
   }
 
   onPointerUp(_e: EnginePointerEvent): void {

@@ -23,7 +23,7 @@ export abstract class DragShapeTool implements Tool {
 
   onPointerDown(e: EnginePointerEvent): void {
     if (e.button !== 0) return;
-    this.startWorld = e.world;
+    this.startWorld = this.ctx.snap(e.world);
     this.startScreen = e.screen;
     this.dragging = false;
   }
@@ -39,13 +39,15 @@ export abstract class DragShapeTool implements Tool {
       if (distPx < DRAG_THRESHOLD_PX) return;
       this.dragging = true;
     }
-    this.ctx.setPreview(this.makeShape(this.startWorld, e.world));
+    this.ctx.setPreview(this.makeShape(this.startWorld, this.ctx.snap(e.world)));
   }
 
   onPointerUp(e: EnginePointerEvent): void {
     if (!this.startWorld) return;
     if (this.dragging) {
-      this.ctx.commitShape(this.makeShape(this.startWorld, e.world));
+      this.ctx.commitShape(
+        this.makeShape(this.startWorld, this.ctx.snap(e.world)),
+      );
     }
     this.reset();
   }

@@ -11,6 +11,7 @@ import {
   StarIcon,
   ArrowIcon,
   TextIcon,
+  GridIcon,
   ImportIcon,
   UndoIcon,
   RedoIcon,
@@ -27,6 +28,8 @@ interface Props {
   canRedo: boolean;
   onUndo: () => void;
   onRedo: () => void;
+  gridEnabled: boolean;
+  onToggleGrid: (on: boolean) => void;
 }
 
 /** Drawing/select tools, top to bottom — matches the shortcut map in
@@ -196,6 +199,8 @@ export default function Toolbar({
   canRedo,
   onUndo,
   onRedo,
+  gridEnabled,
+  onToggleGrid,
 }: Props) {
   return (
     <nav className="toolbar" aria-label="Drawing tools">
@@ -210,6 +215,17 @@ export default function Toolbar({
           <Icon />
         </button>
       ))}
+
+      <div className="divider" />
+
+      <button
+        className={`tool-btn${gridEnabled ? " active" : ""}`}
+        title="Snap to grid"
+        aria-pressed={gridEnabled}
+        onClick={() => onToggleGrid(!gridEnabled)}
+      >
+        <GridIcon />
+      </button>
 
       <div className="divider" />
 

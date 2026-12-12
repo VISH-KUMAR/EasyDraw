@@ -23,6 +23,8 @@ import { createHitTester, HIT_TOL_PX } from "./hit/hitTest";
 import { RenderLoop } from "./render/renderLoop";
 import { drawScene } from "./render/scene";
 import { drawOverlay } from "./render/overlay";
+import { unionBBox } from "./geometry/transform";
+import { MIN_SCALE, MAX_SCALE } from "./render/viewTransform";
 import { ToolRouter } from "../tools/router";
 import type { EnginePointerEvent, ToolContext } from "../tools/types";
 
@@ -41,6 +43,10 @@ export class Engine {
   private cssW = 0;
   private cssH = 0;
   private dpr = 1;
+  /** Held Space key → next pointerdown pans instead of using the tool. */
+  private spaceHeld = false;
+  /** Non-null while a pan drag is in progress (last clientX/Y). */
+  private panLast: Pt | null = null;
 
   constructor(
     private readonly scene: HTMLCanvasElement,
@@ -72,8 +78,9 @@ export class Engine {
         this.scene.style.cursor = c;
       },
       drawingStyle: () => ({ ...this.store.drawingStyle }),
-      openTextEditor: (world, fontSize, onDone) =>
-        this.openTextEditor(world, fontSize, onDone),
+      snap: (p) => this.snapPt(p),
+      openTextEditor: (world, fontSize, onDone, opts) =>
+        this.openTextEditor(world, fontSize, onDone, opts),
     };
     this.router = new ToolRouter(toolCtx);
 
@@ -87,6 +94,7 @@ export class Engine {
           this.cssW,
           this.cssH,
           this.dpr,
+          { enabled: this.store.gridEnabled, size: this.store.gridSize },
         ),
       () =>
         drawOverlay(
@@ -113,6 +121,7 @@ export class Engine {
     scene.addEventListener("dblclick", this.onDoubleClick);
     scene.addEventListener("wheel", this.onWheel, { passive: false });
     window.addEventListener("keydown", this.onKeyDown);
+    window.addEventListener("keyup", this.onKeyUp);
 
     // Dev debugging handle — lets the console/tests inspect the model.
     if (import.meta.env.DEV) {
@@ -152,6 +161,72 @@ export class Engine {
     return this.store.subscribe((kind) => {
       if (kind === "doc") fn();
     });
+  }
+
+  // -- view control (zoom controls / snap-to-grid) -------------------------
+
+  /** Subscribe to pan/zoom changes — the zoom-% readout uses this. */
+  onViewChange(fn: () => void): () => void {
+    return this.store.subscribe((kind) => {
+      if (kind === "view") fn();
+    });
+  }
+
+  get zoomPercent(): number {
+    return Math.round(this.store.view.scale * 100);
+  }
+
+  zoomIn(): void {
+    this.zoomStep(ZOOM_STEP);
+  }
+
+  zoomOut(): void {
+    this.zoomStep(1 / ZOOM_STEP);
+  }
+
+  private zoomStep(f: number): void {
+    const center = { x: this.cssW / 2, y: this.cssH / 2 };
+    this.store.updateView((v) => v.zoomAt(center, v.scale * f));
+  }
+
+  /** Frame every shape in the viewport with padding; empty doc → reset. */
+  zoomToFit(): void {
+    const shapes = [...this.store.doc.shapes.values()];
+    this.store.updateView((v) => {
+      if (shapes.length === 0 || this.cssW <= 0 || this.cssH <= 0) {
+        v.reset();
+        return;
+      }
+      const bb = unionBBox(shapes)!;
+      const PAD = 40; // css px breathing room around the content
+      const bw = Math.max(bb.maxX - bb.minX, 1);
+      const bh = Math.max(bb.maxY - bb.minY, 1);
+      const s = Math.min(
+        MAX_SCALE,
+        Math.max(
+          MIN_SCALE,
+          Math.min((this.cssW - 2 * PAD) / bw, (this.cssH - 2 * PAD) / bh),
+        ),
+      );
+      const cx = (bb.minX + bb.maxX) / 2;
+      const cy = (bb.minY + bb.maxY) / 2;
+      v.scale = s;
+      v.tx = this.cssW / 2 - cx * s;
+      v.ty = this.cssH / 2 - cy * s;
+    });
+  }
+
+  setGridEnabled(on: boolean): void {
+    this.store.setGridEnabled(on);
+  }
+
+  /** World-point snap — rounds to grid multiples when the grid is on.
+   *  Works for points AND deltas alike (rounding a delta quantizes it to
+   *  grid steps, which is exactly the move/resize feel we want). */
+  private snapPt(p: Pt): Pt {
+    if (!this.store.gridEnabled) return p;
+    const g = this.store.gridSize;
+    return { x: Math.round(p.x / g) * g, y: Math.round(p.y / g) * g };
   }
 
   setTool(id: ToolId): void {
@@ -208,6 +283,20 @@ export class Engine {
   }
 
   private onPointerDown = (e: PointerEvent): void => {
+    // Pan modes outrank the active tool: held Space (Figma-style) or the
+    // middle button (mouse-only). preventDefault kills middle-click
+    // autoscroll. While panning the tool sees nothing — no gesture state.
+    if (this.spaceHeld || e.button === 1) {
+      e.preventDefault();
+      this.panLast = { x: e.clientX, y: e.clientY };
+      this.scene.style.cursor = "grabbing";
+      try {
+        this.scene.setPointerCapture(e.pointerId);
+      } catch {
+        /* synthetic/stale pointer */
+      }
+      return;
+    }
     // Capture on the scene canvas: drags that leave the element still
     // complete, and pointerup always arrives (docs/LLD.md §5).
     // Guarded: throws on synthetic/stale pointerIds (e.g. some test paths,
@@ -221,10 +310,23 @@ export class Engine {
   };
 
   private onPointerMove = (e: PointerEvent): void => {
+    if (this.panLast) {
+      // clientX deltas — no rect math needed (it's relative motion).
+      this.store.updateView((v) =>
+        v.panBy(e.clientX - this.panLast!.x, e.clientY - this.panLast!.y),
+      );
+      this.panLast = { x: e.clientX, y: e.clientY };
+      return;
+    }
     this.router.onPointerMove(this.toEngineEvent(e));
   };
 
   private onPointerUp = (e: PointerEvent): void => {
+    if (this.panLast) {
+      this.panLast = null;
+      this.scene.style.cursor = this.spaceHeld ? "grab" : "";
+      return;
+    }
     this.router.onPointerUp(this.toEngineEvent(e));
   };
 
@@ -249,6 +351,14 @@ export class Engine {
 
     // Tools get first shot at keys (polygon commits on Enter, etc.).
     this.router.onKeyDown(e);
+
+    // Space = temporary pan mode (released → back to the active tool).
+    if (e.code === "Space") {
+      this.spaceHeld = true;
+      if (!this.panLast) this.scene.style.cursor = "grab";
+      e.preventDefault(); // don't scroll the page
+      return;
+    }
 
     // Undo/redo — full UX (buttons, coalescing) lands in Stage 7.
     const mod = e.metaKey || e.ctrlKey;
@@ -324,11 +434,21 @@ export class Engine {
     e.preventDefault();
   };
 
+  private onKeyUp = (e: KeyboardEvent): void => {
+    if (e.code === "Space") {
+      this.spaceHeld = false;
+      if (!this.panLast) this.scene.style.cursor = "";
+    }
+  };
+
   private onWheel = (e: WheelEvent): void => {
     e.preventDefault();
     const rect = this.scene.getBoundingClientRect();
     const p = { x: e.clientX - rect.left, y: e.clientY - rect.top };
-    const factor = Math.exp(-e.deltaY * 0.0015);
+    // Trackpad pinch arrives as wheel+ctrlKey (browser convention); its
+    // deltas run much hotter than scroll, so it needs a steeper factor.
+    const k = e.ctrlKey ? 0.01 : 0.0015;
+    const factor = Math.exp(-e.deltaY * k);
     this.store.updateView((v) => v.zoomAt(p, v.scale * factor));
   };
 
@@ -361,6 +481,7 @@ export class Engine {
     world: Pt,
     fontSize: number,
     onDone: (text: string | null) => void,
+    opts?: { initial?: string; color?: string },
   ): void {
     this.closeTextEditor(null);
     const host = this.scene.parentElement;
@@ -374,9 +495,12 @@ export class Engine {
     ta.style.left = `${pos.x}px`;
     ta.style.top = `${pos.y}px`;
     ta.style.font = `${cssFontSize}px sans-serif`;
+    if (opts?.color) ta.style.color = opts.color;
+    if (opts?.initial) ta.value = opts.initial;
     host.appendChild(ta);
     this.textEditorEl = ta;
     ta.focus();
+    if (opts?.initial) ta.select(); // editing: preselect for easy replace
 
     let done = false;
     const finish = (text: string | null) => {
@@ -412,6 +536,7 @@ export class Engine {
     this.scene.removeEventListener("dblclick", this.onDoubleClick);
     this.scene.removeEventListener("wheel", this.onWheel);
     window.removeEventListener("keydown", this.onKeyDown);
+    window.removeEventListener("keyup", this.onKeyUp);
     this.closeTextEditor(null);
     this.loop.stop();
   }

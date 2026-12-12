@@ -54,12 +54,19 @@ export interface ToolContext {
   setCursor(cursor: string): void;
   /** The "current drawing style" — stroke/fill chosen in the toolbar. */
   drawingStyle(): Style;
+  /** Snap a world point to the grid when snap-to-grid is on; identity
+   *  when off. Tools apply it to geometry commit points (draw anchors,
+   *  polygon vertices, move deltas, resize endpoints) — not to hit tests
+   *  or cursors. Pen strokes deliberately don't snap. */
+  snap(p: Pt): Pt;
   /** Open the DOM text editor at a world point; calls back with the
-   *  entered text, or null on cancel. Only one editor exists at a time. */
+   *  entered text, or null on cancel. Only one editor exists at a time.
+   *  `initial`/`color` seed it for editing an existing TextShape. */
   openTextEditor(
     world: Pt,
     fontSize: number,
     onDone: (text: string | null) => void,
+    opts?: { initial?: string; color?: string },
   ): void;
 }
 

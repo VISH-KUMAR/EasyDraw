@@ -35,6 +35,11 @@ export class Store {
   /** Style applied to newly drawn shapes — the "current color" the toolbar
    *  swatches edit. Also applied to the selection via commands (undoable). */
   drawingStyle = { ...DEFAULT_STYLE };
+  /** Snap-to-grid toggle (view state, not doc): the scene renders a world
+   *  grid and tools snap commit points via `ctx.snap` while it's on. */
+  gridEnabled = false;
+  /** World-units spacing between grid lines. */
+  gridSize = 20;
   readonly ephemeral: Ephemeral = {
     previewShape: null,
     moveOffset: null,
@@ -102,6 +107,14 @@ export class Store {
 
   updateView(mutate: (v: ViewTransform) => void): void {
     mutate(this.view);
+    this.emit("view");
+  }
+
+  /** Grid on/off — emits "view" so the scene repaints with/without the
+   *  grid backdrop. */
+  setGridEnabled(on: boolean): void {
+    if (this.gridEnabled === on) return;
+    this.gridEnabled = on;
     this.emit("view");
   }
 

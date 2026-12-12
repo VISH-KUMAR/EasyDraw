@@ -11,6 +11,7 @@ import type { PathCache } from "../model/pathCache";
 import { shapeBBox } from "../model/shapes";
 import { bboxIntersects } from "../geometry/bbox";
 import type { BBox } from "../geometry/bbox";
+import { drawGrid } from "./grid";
 
 /** World-space rect currently visible — used to cull offscreen shapes. */
 function visibleWorldRect(
@@ -31,12 +32,16 @@ export function drawScene(
   cssW: number,
   cssH: number,
   dpr: number,
+  grid: { enabled: boolean; size: number } = { enabled: false, size: 20 },
 ): void {
   // Clear + background in *device* pixels — identity transform.
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+
+  // Grid sits under everything: world-aligned, drawn once as a pattern.
+  if (grid.enabled) drawGrid(ctx, view, grid.size, dpr);
 
   view.applyTo(ctx, dpr);
   ctx.lineCap = "round";

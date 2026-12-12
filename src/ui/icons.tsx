@@ -87,6 +87,12 @@ export const FillIcon = (p: IconProps) => (
   </svg>
 );
 
+export const GridIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M2.5 6h13M2.5 12h13M6 2.5v13M12 2.5v13" />
+  </svg>
+);
+
 export const ImportIcon = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M9 2.5v9" />

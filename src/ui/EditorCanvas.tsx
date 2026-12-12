@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ToolId } from "../engine/types";
 import { Engine } from "../engine/engine";
 
@@ -6,6 +6,7 @@ interface Props {
   activeTool: ToolId;
   strokeColor: string;
   fillColor: string | null;
+  gridEnabled: boolean;
   /** Called once with the engine after mount (and null on unmount) so the
    *  shell can reach engine methods (undo/redo, …). Pass a stable callback
    *  (e.g. a setState setter) — it's captured by the mount effect. */
@@ -25,12 +26,15 @@ export default function EditorCanvas({
   activeTool,
   strokeColor,
   fillColor,
+  gridEnabled,
   onEngineReady,
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<Engine | null>(null);
+  // Zoom readout in the corner controls — mirrors engine view state.
+  const [zoomPct, setZoomPct] = useState(100);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -48,7 +52,12 @@ export default function EditorCanvas({
     });
     ro.observe(host);
 
+    const syncZoom = () => setZoomPct(engine.zoomPercent);
+    syncZoom();
+    const unsubView = engine.onViewChange(syncZoom);
+
     return () => {
+      unsubView();
       ro.disconnect();
       engine.destroy();
       engineRef.current = null;
@@ -72,10 +81,33 @@ export default function EditorCanvas({
     });
   }, [strokeColor, fillColor]);
 
+  // Snap-to-grid toggle.
+  useEffect(() => {
+    engineRef.current?.setGridEnabled(gridEnabled);
+  }, [gridEnabled]);
+
   return (
     <div ref={hostRef} className="canvas-host" data-tool={activeTool}>
       <canvas ref={sceneRef} className="scene" />
       <canvas ref={overlayRef} className="overlay" />
+      <div className="zoom-controls">
+        <button
+          title="Zoom out (-)"
+          onClick={() => engineRef.current?.zoomOut()}
+        >
+          −
+        </button>
+        <span className="zoom-pct">{zoomPct}%</span>
+        <button title="Zoom in (+)" onClick={() => engineRef.current?.zoomIn()}>
+          +
+        </button>
+        <button
+          title="Zoom to fit"
+          onClick={() => engineRef.current?.zoomToFit()}
+        >
+          Fit
+        </button>
+      </div>
     </div>
   );
 }
